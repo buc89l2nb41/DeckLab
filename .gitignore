@@ -1,0 +1,8 @@
+node_modules/
+dist/
+recordings/
+*.log
+.env
+.env.local
+.art-work/
+.claude/

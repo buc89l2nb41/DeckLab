@@ -1,0 +1,526 @@
+{
+  "env": {
+    "date": "2026-11-27",
+    "cpu": "Intel(R) Core(TM) i7-8086K CPU @ 4.00GHz",
+    "threads": 12,
+    "ramGB": 32,
+    "os": "Windows_NT 10.0.19045",
+    "node": "v24.12.0",
+    "chrome": "158.0.8127.37"
+  },
+  "runs": 10000,
+  "tests": [
+    {
+      "group": "카드 효과",
+      "name": "산성탄: 6 피해",
+      "pass": true,
+      "detail": "= 6"
+    },
+    {
+      "group": "카드 효과",
+      "name": "산성탄: 에너지 1 사용",
+      "pass": true,
+      "detail": "= 2"
+    },
+    {
+      "group": "카드 효과",
+      "name": "산성탄: 버린 카드로 이동",
+      "pass": true,
+      "detail": "= [\"acid_shot\"]"
+    },
+    {
+      "group": "카드 효과",
+      "name": "촉매 주입: 5 피해 + 균열 2",
+      "pass": true,
+      "detail": "= [5,2]"
+    },
+    {
+      "group": "카드 효과",
+      "name": "균열 상태에서 산성탄 6 → 9 피해 (50% 증가, 내림)",
+      "pass": true,
+      "detail": "= 9"
+    },
+    {
+      "group": "카드 효과",
+      "name": "유리막: 방어막 5",
+      "pass": true,
+      "detail": "= 5"
+    },
+    {
+      "group": "카드 효과",
+      "name": "농축: 출력 2, 능력 카드는 버린 더미로 가지 않음",
+      "pass": true,
+      "detail": "= [2,0]"
+    },
+    {
+      "group": "카드 효과",
+      "name": "출력 2 상태에서 산성탄 8 피해",
+      "pass": true,
+      "detail": "= 8"
+    },
+    {
+      "group": "카드 효과",
+      "name": "결정 2 상태에서 유리막 방어막 7",
+      "pass": true,
+      "detail": "= 7"
+    },
+    {
+      "group": "카드 효과",
+      "name": "섬광 연소: 모든 적에게 4 피해",
+      "pass": true,
+      "detail": "= [4,4,4]"
+    },
+    {
+      "group": "카드 효과",
+      "name": "이중 적하 3×2: 방어막 4가 먼저 깎이고 HP 2 감소",
+      "pass": true,
+      "detail": "= [0,2]"
+    },
+    {
+      "group": "카드 효과",
+      "name": "부식 안개: 부식 5",
+      "pass": true,
+      "detail": "= 5"
+    },
+    {
+      "group": "카드 효과",
+      "name": "적정: 부식 두 배(10), 소멸",
+      "pass": true,
+      "detail": "= [10,[\"titrate\"]]"
+    },
+    {
+      "group": "카드 효과",
+      "name": "연쇄 반응: 3 + 부식 10×2 = 23 피해",
+      "pass": true,
+      "detail": "= 23"
+    },
+    {
+      "group": "카드 효과",
+      "name": "촉매 핵: 피펫 찌르기 부식 3 → 4",
+      "pass": true,
+      "detail": "= 4"
+    },
+    {
+      "group": "카드 효과",
+      "name": "산산조각: 방어막 14만큼 피해",
+      "pass": true,
+      "detail": "= 14"
+    },
+    {
+      "group": "카드 효과",
+      "name": "과부하: 에너지 +2, HP 3 잃음, 소멸",
+      "pass": true,
+      "detail": "= [5,3,1]"
+    },
+    {
+      "group": "카드 효과",
+      "name": "증류: 방어막 3 + 2장 뽑기",
+      "pass": true,
+      "detail": "= [3,2]"
+    },
+    {
+      "group": "카드 효과",
+      "name": "에너지가 모자라면 낼 수 없음 (3 비용, 에너지 2)",
+      "pass": true,
+      "detail": "= false"
+    },
+    {
+      "group": "카드 효과",
+      "name": "못 낸 카드는 손에 남음",
+      "pass": true,
+      "detail": "= 1"
+    },
+    {
+      "group": "카드 효과",
+      "name": "강화된 산성탄+: 9 피해",
+      "pass": true,
+      "detail": "= 9"
+    },
+    {
+      "group": "카드 효과",
+      "name": "피해 공식: (6+2)×0.75=6 → ×1.5=9",
+      "pass": true,
+      "detail": "= 9"
+    },
+    {
+      "group": "턴 순서",
+      "name": "적 행동: 침 뱉기 8 피해 중 방어막 3이 막고 5 피해",
+      "pass": true,
+      "detail": "= 5"
+    },
+    {
+      "group": "턴 순서",
+      "name": "새 턴: 2턴, 에너지 3, 5장 뽑기, 내 방어막 초기화",
+      "pass": true,
+      "detail": "= [2,3,5,0]"
+    },
+    {
+      "group": "턴 순서",
+      "name": "다음 의도를 새로 고름",
+      "pass": true,
+      "detail": "harden"
+    },
+    {
+      "group": "턴 순서",
+      "name": "적의 방어막은 적 턴 시작에 사라지고 새로 5를 얻음",
+      "pass": true,
+      "detail": "= 5"
+    },
+    {
+      "group": "턴 순서",
+      "name": "턴 종료 시 손패는 버린 더미로",
+      "pass": true,
+      "detail": "= true"
+    },
+    {
+      "group": "턴 순서",
+      "name": "부식: 적 턴 시작에 3 피해 후 2로 줄어듦",
+      "pass": true,
+      "detail": "= [3,2]"
+    },
+    {
+      "group": "턴 순서",
+      "name": "지속 상태: 내 둔화 1 → 사라짐, 적 균열 2 → 1",
+      "pass": true,
+      "detail": "= [0,1]"
+    },
+    {
+      "group": "턴 순서",
+      "name": "뽑을 카드가 모자라면 버린 더미를 섞어 채움",
+      "pass": true,
+      "detail": "= [5,7]"
+    },
+    {
+      "group": "턴 순서",
+      "name": "부식으로 적이 쓰러지면 행동하지 않고 전투 승리",
+      "pass": true,
+      "detail": "= [\"won\",64]"
+    },
+    {
+      "group": "턴 순서",
+      "name": "보스: HP 50% 이하가 되면 다음 의도는 끓어오름",
+      "pass": true,
+      "detail": "= \"boil\""
+    },
+    {
+      "group": "턴 순서",
+      "name": "가시 3: 공격한 적이 3 피해를 받음",
+      "pass": true,
+      "detail": "= 3"
+    },
+    {
+      "group": "유물",
+      "name": "코르크 마개·숫돌·휴대용 버너: 전투 시작 방어막 8, 출력 1, 적 부식 2",
+      "pass": true,
+      "detail": "= [8,1,2]"
+    },
+    {
+      "group": "유물",
+      "name": "집게: 3번째 카드를 내면 에너지 1",
+      "pass": true,
+      "detail": "= 1"
+    },
+    {
+      "group": "유물",
+      "name": "잉크병: 보물에서 얻으면 최대 HP +10",
+      "pass": true,
+      "detail": "= 10"
+    },
+    {
+      "group": "결정성",
+      "name": "같은 시드 200개 × 봇 2종: 전체 행동 기록이 두 번 모두 같음",
+      "pass": true,
+      "detail": "= 200"
+    },
+    {
+      "group": "결정성",
+      "name": "다른 시드는 다른 판이 나옴",
+      "pass": true,
+      "detail": "200/200 다름"
+    },
+    {
+      "group": "결정성",
+      "name": "1,000판을 한 번에 돌린 결과 = 100판씩 10조각을 합친 결과 (워커 분할과 무관)",
+      "pass": true,
+      "detail": "= true"
+    },
+    {
+      "group": "결정성",
+      "name": "수치를 바꿔도 같은 시드의 지도는 같음 (용도별 RNG 스트림)",
+      "pass": true,
+      "detail": "= true"
+    }
+  ],
+  "nodeSingle": {
+    "greedy": {
+      "runs": 2000,
+      "ms": 1853.1305000000002,
+      "perSec": 1079.2548069334564
+    },
+    "random": {
+      "runs": 5000,
+      "ms": 641.9620999999988,
+      "perSec": 7788.621789354868
+    }
+  },
+  "nodeMulti": {
+    "threads": 11,
+    "greedy": {
+      "runs": 10000,
+      "ms": 2803.2376000000004,
+      "perSec": 3567.303749065009
+    },
+    "random": {
+      "runs": 10000,
+      "ms": 774.5087999999996,
+      "perSec": 12911.409140864514
+    }
+  },
+  "bots": {
+    "greedy": {
+      "winRate": 0.2663,
+      "avgFloors": 11.7191,
+      "avgTurns": 32.9564,
+      "survival": [
+        1,
+        1,
+        1,
+        1,
+        0.9964,
+        0.9719,
+        0.9227,
+        0.9227,
+        0.8733,
+        0.8193,
+        0.768,
+        0.7224,
+        0.7224
+      ]
+    },
+    "random": {
+      "winRate": 0.0011,
+      "avgFloors": 7.3093,
+      "avgTurns": 23.4341,
+      "survival": [
+        1,
+        1,
+        1,
+        1,
+        0.89,
+        0.6706,
+        0.456,
+        0.456,
+        0.3139,
+        0.2079,
+        0.1353,
+        0.0898,
+        0.0898
+      ]
+    }
+  },
+  "change": {
+    "fields": [
+      {
+        "label": "거울 플라스크: 방어막",
+        "from": 14,
+        "to": 11
+      },
+      {
+        "label": "거울 플라스크: 가시",
+        "from": 3,
+        "to": 2
+      },
+      {
+        "label": "소금 게: 껍데기 방어",
+        "from": 10,
+        "to": 8
+      },
+      {
+        "label": "소금 게: 껍데기 공격",
+        "from": 4,
+        "to": 3
+      },
+      {
+        "label": "소금 게: 집게 공격",
+        "from": 11,
+        "to": 9
+      }
+    ],
+    "patch": [
+      {
+        "path": [
+          "cards",
+          "mirror_flask",
+          "fx",
+          0,
+          "n"
+        ],
+        "value": 11
+      },
+      {
+        "path": [
+          "cards",
+          "mirror_flask",
+          "up",
+          "fx",
+          0,
+          "n"
+        ],
+        "value": 15
+      },
+      {
+        "path": [
+          "cards",
+          "mirror_flask",
+          "fx",
+          1,
+          "n"
+        ],
+        "value": 2
+      },
+      {
+        "path": [
+          "cards",
+          "mirror_flask",
+          "up",
+          "fx",
+          1,
+          "n"
+        ],
+        "value": 3
+      },
+      {
+        "path": [
+          "enemies",
+          "salt_crab",
+          "moves",
+          "shell",
+          "fx",
+          0,
+          "n"
+        ],
+        "value": 8
+      },
+      {
+        "path": [
+          "enemies",
+          "salt_crab",
+          "moves",
+          "shell",
+          "fx",
+          1,
+          "n"
+        ],
+        "value": 3
+      },
+      {
+        "path": [
+          "enemies",
+          "salt_crab",
+          "moves",
+          "pinch",
+          "fx",
+          0,
+          "n"
+        ],
+        "value": 9
+      }
+    ],
+    "before": {
+      "winRate": 0.2663,
+      "avgTurns": 32.9564,
+      "avgFloors": 11.7191,
+      "survival": [
+        1,
+        1,
+        1,
+        1,
+        0.9964,
+        0.9719,
+        0.9227,
+        0.9227,
+        0.8733,
+        0.8193,
+        0.768,
+        0.7224,
+        0.7224
+      ]
+    },
+    "after": {
+      "winRate": 0.2626,
+      "avgTurns": 33.6186,
+      "avgFloors": 11.963,
+      "survival": [
+        1,
+        1,
+        1,
+        1,
+        0.9977,
+        0.9825,
+        0.9452,
+        0.9452,
+        0.9031,
+        0.8554,
+        0.8055,
+        0.7642,
+        0.7642
+      ]
+    },
+    "card": {
+      "id": "mirror_flask",
+      "name": "거울 플라스크",
+      "deltaBefore": 19.77995603187819,
+      "deltaAfter": 8.890854587449015,
+      "pickBefore": 0.4937810945273632,
+      "pickAfter": 0.1846764346764347,
+      "inDeckBefore": 1491,
+      "inDeckAfter": 595
+    },
+    "enemy": {
+      "id": "salt_crab",
+      "name": "소금 게",
+      "dmgBefore": 8.456917864664408,
+      "dmgAfter": 6.239046680404981,
+      "killShareBefore": 0.1225296442687747,
+      "killShareAfter": 0.08624898291293735,
+      "medianNormalBefore": 4.96498667312818,
+      "medianNormalAfter": 5.0288895576286485
+    },
+    "nextTopCard": {
+      "id": "concentrate",
+      "name": "농축",
+      "delta": 14.08186076289481
+    }
+  },
+  "browser": {
+    "chrome": "158.0.8127.37",
+    "headless": true,
+    "one": {
+      "runs": 2000,
+      "wallMs": 1670.6999999955297,
+      "workers": 1,
+      "winRate": 0.2645,
+      "avgTurns": 32.7995,
+      "hw": 12,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+    },
+    "many": {
+      "runs": 10000,
+      "wallMs": 2031.6000000014901,
+      "workers": 11,
+      "winRate": 0.2663,
+      "avgTurns": 32.9564,
+      "hw": 12,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+    },
+    "randomMany": {
+      "runs": 10000,
+      "wallMs": 447.69999999552965,
+      "workers": 11,
+      "winRate": 0.0011,
+      "avgTurns": 23.4341,
+      "hw": 12,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+    }
+  }
+}
