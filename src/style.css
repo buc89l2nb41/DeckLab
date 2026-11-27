@@ -361,3 +361,79 @@ div.partrow { grid-template-columns: 90px 1fr auto; }
 .deckrow { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .deckrow > span:first-child { min-width: 150px; }
 .deckrow .u { color: var(--muted); font-size: 12px; }
+
+/* player poses */
+.player .eart img { object-fit: contain; }
+.player .eart.pose-attack { animation: lunge 0.48s ease-out; }
+.player .eart.pose-hit { animation: recoil 0.6s ease-out; }
+.player .eart.pose-hit img { filter: drop-shadow(0 0 14px #ff6b5e) brightness(1.15) sepia(0.4) saturate(2.5) hue-rotate(-30deg); }
+@keyframes lunge { 0% { transform: none; } 35% { transform: translateX(34px) scale(1.05); } 100% { transform: none; } }
+@keyframes recoil { 0% { transform: none; } 20% { transform: translateX(-22px) rotate(-5deg); } 100% { transform: none; } }
+
+/* editor: player pictures */
+.imgslots { display: flex; gap: 14px; flex-wrap: wrap; }
+.imgslot { width: 200px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; background: #ffffff05; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.imgbox { width: 178px; height: 150px; display: flex; align-items: center; justify-content: center; background: #0b151a; border-radius: 8px; }
+.imgbox svg, .imgbox img { max-width: 100%; max-height: 100%; }
+.imgslot b { font-size: 13px; }
+.upl { cursor: pointer; display: inline-block; }
+.enemyprev .pimg { width: 240px; height: 240px; object-fit: contain; }
+
+/* editor: card picker */
+.pickbar { display: flex; gap: 6px; align-items: center; width: 100%; }
+.pickbar input { width: 220px; }
+.pickbar .on { border-color: var(--cyan); color: var(--text); }
+.picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; width: 100%; }
+.ptile { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 8px 10px 8px 36px; border-radius: 9px; background: #ffffff06; border: 1px solid var(--line); cursor: pointer; user-select: none; min-height: 66px; }
+.ptile:hover { border-color: var(--cyan); background: #4fd8e810; }
+.ptile.in { border-color: #7ee08a99; background: #7ee08a10; }
+.ptile .pc { position: absolute; left: 8px; top: 8px; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; color: #04161a; background: #1f9aa8; }
+.ptile.t-attack .pc { background: #ff8a6b; } .ptile.t-skill .pc { background: #6bc8ff; } .ptile.t-power .pc { background: #ffd36b; }
+.ptile b { font-size: 13.5px; }
+.ptile small { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.ptile small b { font-size: 11.5px; color: var(--text); }
+.ptile .pn { position: absolute; right: 34px; top: 7px; font-weight: 800; color: var(--green); }
+.ptile .psub { position: absolute; right: 6px; top: 5px; width: 24px; height: 24px; border-radius: 6px; border: 1px solid #ff6b5e66; background: #ff6b5e14; color: #ffc4be; font-weight: 800; padding: 0; line-height: 1; }
+.ptile .psub:hover { background: #ff6b5e33; }
+.player .eart.pose-hit svg { filter: drop-shadow(0 0 12px #ff6b5e) brightness(1.1); }
+
+/* sprites */
+.sprite { height: 100%; max-width: 100%; background-repeat: no-repeat; background-size: calc(var(--n) * 100%) 100%; background-position: 0 0; image-rendering: auto; }
+.sprite.loop { animation: sprite var(--dur) steps(var(--n), jump-none) infinite; }
+.sprite.once { animation: sprite var(--dur) steps(var(--n), jump-none) 1 forwards; }
+@keyframes sprite { from { background-position-x: 0%; } to { background-position-x: 100%; } }
+.player .eart .sprite { height: 100%; }
+.player .eart.pose-hit .sprite { filter: drop-shadow(0 0 14px #ff6b5e) brightness(1.15); }
+.imgbox .sprite { height: 150px; }
+.prevbox { height: 240px; display: flex; align-items: flex-end; justify-content: center; }
+.slotbtns { display: flex; gap: 6px; }
+.sprctl { display: flex; gap: 10px; font-size: 12px; color: var(--muted); }
+.sprctl input { width: 52px; margin-left: 4px; }
+.nowrap { white-space: nowrap; }
+.arttools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.arttools .on { border-color: var(--cyan); }
+.artprog { display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--cyan); }
+.artrow.sel { grid-template-columns: 22px 64px 1fr auto; }
+.tag { font-size: 11px; border-radius: 5px; padding: 1px 6px; background: #ffffff10; color: var(--muted); margin-left: 4px; }
+.tag.ok { background: #7ee08a22; color: #bfeec5; }
+.tag.busy { background: #4fd8e822; color: var(--cyan); }
+
+/* effects and enemy poses */
+.fxlayer { position: fixed; z-index: 48; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+.fxlayer > svg, .fxlayer > img, .fxlayer > .sprite { max-width: 100%; max-height: 100%; height: 100%; }
+.fxlayer:not(.own) { animation: fxpop var(--ms) ease-out forwards; }
+.fxlayer.fx-slash { animation-name: fxslash; }
+.fxlayer.fx-buff, .fxlayer.fx-heal { animation-name: fxrise; }
+@keyframes fxpop { 0% { opacity: 0; transform: scale(0.5); } 20% { opacity: 1; transform: scale(1.08); } 100% { opacity: 0; transform: scale(1.2); } }
+@keyframes fxslash { 0% { opacity: 0; transform: translate(-30px, 30px) scale(0.8); } 25% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(20px, -20px) scale(1.1); } }
+@keyframes fxrise { 0% { opacity: 0; transform: translateY(30px) scale(0.8); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-40px); } }
+.enemy .eart.pose-attack { animation: elunge 0.48s ease-out; }
+.enemy .eart.pose-hit { animation: erecoil 0.42s ease-out; }
+.enemy .eart.pose-hit > svg, .enemy .eart.pose-hit > img, .enemy .eart.pose-hit > .sprite { filter: brightness(1.9) saturate(0.4) drop-shadow(0 0 10px #ff6b5e); }
+@keyframes elunge { 0% { transform: none; } 35% { transform: translateX(-40px) scale(1.06); } 100% { transform: none; } }
+@keyframes erecoil { 0% { transform: none; } 25% { transform: translateX(22px) rotate(4deg); } 100% { transform: none; } }
+.enemy .eart .sprite, .enemy .eart .pimg { height: 100%; }
+.imgslot.small { width: 170px; }
+.imgslot.small .imgbox { width: 148px; height: 110px; }
+.imgslot.small .imgbox .sprite { height: 110px; }
+.movefx { margin-top: 4px; }

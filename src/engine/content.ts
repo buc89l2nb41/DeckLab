@@ -227,6 +227,24 @@ export function defaultPlayer(): PlayerDef {
   return JSON.parse(JSON.stringify(PLAYER));
 }
 
+/** a copy of a custom set without uploaded pictures (simulation workers do not need them) */
+export function stripArt(set: CustomSet): CustomSet {
+  const out: CustomSet = { ...set };
+  if (set.player?.images) out.player = { ...set.player, images: undefined };
+  if (set.cards?.some((c) => c.fxArt)) out.cards = set.cards.map((c) => (c.fxArt ? { ...c, fxArt: undefined } : c));
+  if (set.enemies?.some((e) => e.images || Object.values(e.moves).some((m) => m.fxArt)))
+    out.enemies = set.enemies.map((e) => ({ ...e, images: undefined, moves: Object.fromEntries(Object.entries(e.moves).map(([k, m]) => [k, m.fxArt ? { ...m, fxArt: undefined } : m])) }));
+  return out;
+}
+
+function checkArt(v: unknown, label: string, errs: string[]) {
+  if (!v) return;
+  const a = v as { src?: string; frames?: number; fps?: number };
+  const src = typeof v === 'string' ? v : a.src ?? '';
+  if (!/^data:image\/(png|jpeg|webp|gif);base64,/.test(src) || src.length > 2_000_000) errs.push(`${label}: 그림이 올바르지 않거나 너무 큽니다`);
+  if (typeof v !== 'string' && !((a.frames ?? 0) >= 1 && (a.frames ?? 0) <= 64 && (a.fps ?? 0) >= 1 && (a.fps ?? 0) <= 60)) errs.push(`${label}: 스프라이트의 프레임 수(1~64)나 fps(1~60)가 올바르지 않습니다`);
+}
+
 /** relics a player may start with */
 export function relicList() {
   return RELICS.map((r) => ({ id: r.id, name: r.name, text: r.text }));
@@ -244,6 +262,7 @@ export function validatePlayer(p: PlayerDef, cards: CardDef[]): string[] {
   if (p.relic && !RELICS.some((r) => r.id === p.relic)) errs.push(`플레이어: 없는 유물(${p.relic})입니다`);
   const ids = new Set(cards.map((c) => c.id));
   for (const d of p.deck) if (!ids.has(d.id)) errs.push(`플레이어: 시작 덱의 카드(${d.id})가 카드 목록에 없습니다 — 그 카드를 함께 가져오거나 시작 덱에서 뺍니다`);
+  for (const [k, v] of Object.entries(p.images ?? {})) checkArt(v, `플레이어 ${k}`, errs);
   const total = p.deck.reduce((n, d) => n + (ids.has(d.id) ? d.n : 0), 0);
   if (total < 5) errs.push(`플레이어: 시작 덱이 ${total}장입니다. 최소 5장이 필요합니다`);
   return errs;
@@ -269,6 +288,7 @@ export function validateCards(cards: CardDef[]): string[] {
     if (c.type !== 'junk' && (c.cost < 0 || c.cost > 9)) errs.push(`${c.name}: 비용은 0~9입니다`);
     if (c.type !== 'junk' && c.fx.length === 0) errs.push(`${c.name}: 효과가 하나도 없습니다`);
     const needsTarget = [...c.fx, ...(c.up?.fx ?? [])].some((f) => f.k === 'dmg' || f.k === 'apply' || f.k === 'dmgPer' || f.k === 'dmgBlock' || f.k === 'double');
+    checkArt(c.fxArt, `${c.name} 이펙트`, errs);
     if (needsTarget && c.target === 'self') errs.push(`${c.name}: 피해·상태 걸기 효과가 있으면 대상이 '적 하나'나 '모든 적'이어야 합니다`);
   }
   const pool = cards.filter((c) => c.rarity === 'common' || c.rarity === 'uncommon' || c.rarity === 'rare');
@@ -299,6 +319,8 @@ export function validateEnemies(enemies: EnemyDef[], encounters: EncounterDef[])
     const aiMoves = (ai: EnemyDef['ai']) => (ai.kind === 'cycle' ? ai.seq : Object.keys(ai.w));
     for (const m of [...aiMoves(e.ai), ...(e.phase2 ? aiMoves(e.phase2.ai) : []), ...(e.first ? [e.first] : [])])
       if (!e.moves[m]) errs.push(`${e.name}: 없는 행동(${m})을 씁니다`);
+    for (const [k, v] of Object.entries(e.images ?? {})) checkArt(v, `${e.name} ${k}`, errs);
+    for (const m of Object.values(e.moves)) checkArt(m.fxArt, `${e.name} ${m.name} 이펙트`, errs);
     if (e.ai.kind === 'cycle' && !e.ai.seq.length) errs.push(`${e.name}: 행동 순서가 비어 있습니다`);
     if (e.ai.kind === 'weighted' && !Object.values(e.ai.w).some((w) => w > 0)) errs.push(`${e.name}: 행동 확률이 모두 0입니다`);
   }

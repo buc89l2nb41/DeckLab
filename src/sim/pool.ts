@@ -1,4 +1,4 @@
-import { buildContent } from '../engine/content';
+import { buildContent, stripArt } from '../engine/content';
 import type { Patch } from '../engine/content';
 import type { BotId } from '../engine/bots';
 import type { CustomSet } from '../engine/types';
@@ -32,6 +32,7 @@ export class SimPool {
     const job = ++this.job;
     this.cancelled = false;
     const agg = emptyAgg(buildContent(opts.patch, opts.set));
+    const set = opts.set ? stripArt(opts.set) : undefined;
     let next = 0;
     let done = 0;
     const total = opts.runs;
@@ -40,7 +41,7 @@ export class SimPool {
       const feed = (w: Worker) => {
         if (this.cancelled || next >= total) return false;
         const count = Math.min(chunk, total - next);
-        const msg: SimJob = { job, patch: opts.patch, bot: opts.bot, start: opts.seedStart + next, count, set: opts.set };
+        const msg: SimJob = { job, patch: opts.patch, bot: opts.bot, start: opts.seedStart + next, count, set };
         next += count;
         w.postMessage(msg);
         return true;

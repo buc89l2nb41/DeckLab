@@ -41,6 +41,8 @@ export interface CardDef {
   fx: Effect[];
   exhaust?: boolean;
   up?: { cost?: number; fx?: Effect[]; exhaust?: boolean };
+  /** optional effect picture/sprite played on the target when the card is played (UI only) */
+  fxArt?: PoseArt;
   icon: string;
   art: string; // picture description (Korean)
 }
@@ -60,6 +62,8 @@ export interface MoveDef {
   name: string;
   intent: IntentKind;
   fx: EnemyEffect[];
+  /** optional effect picture/sprite for this move (UI only) */
+  fxArt?: PoseArt;
 }
 
 export type EnemyAi =
@@ -84,6 +88,8 @@ export interface EnemyDef {
   start?: Statuses;
   look: EnemyLook;
   art: string;
+  /** optional uploaded pictures or sprite sheets (UI only) */
+  images?: { idle?: PoseArt; attack?: PoseArt; hit?: PoseArt };
 }
 
 export interface EncounterDef {
@@ -131,6 +137,15 @@ export interface Params {
   floors: number; // columns including boss
 }
 
+/** an uploaded picture: one image, or a sprite sheet of `frames` frames side by side */
+export interface PoseArt {
+  src: string; // data URL
+  frames: number;
+  fps: number;
+  fw: number; // frame width / height in px (for the aspect ratio)
+  fh: number;
+}
+
 /** the playable character: stats and starting deck */
 export interface PlayerDef {
   name: string;
@@ -141,6 +156,8 @@ export interface PlayerDef {
   relic: string;
   restHealPct: number;
   hue: number; // cloak colour
+  /** optional uploaded pictures or sprite sheets; the engine ignores them */
+  images?: { idle?: PoseArt | string; attack?: PoseArt | string; hit?: PoseArt | string };
   deck: { id: string; n: number }[];
 }
 
@@ -200,7 +217,13 @@ export interface CombatState {
   rng: Rng; // shuffle stream
   ai: Rng; // enemy AI stream
   log: string[] | null;
+  /** what happened, in order, for the UI to animate (null in simulations) */
+  events: CombatEvent[] | null;
 }
+
+export type CombatEvent =
+  | { k: 'card'; id: string; target: number; all: boolean }
+  | { k: 'enemy'; i: number; move: string };
 
 export type NodeType = 'fight' | 'elite' | 'rest' | 'shop' | 'treasure' | 'boss';
 

@@ -1,7 +1,9 @@
 import { cardView, intentDamage, maxEnergy, needsTarget } from '../engine/combat';
 import { act, newRun, reachableNodes, restCanHeal, upgradable } from '../engine/run';
-import type { Action, CardInst, CombatState, Content, RunState, StatusId } from '../engine/types';
-import { enemyArt, generatedArt, icon, NODE_COLOR, NODE_ICON, NODE_NAME, playerArt } from './art';
+import type { Action, CardInst, CombatEvent, CombatState, Content, EnemyDef, PlayerDef, PoseArt, RunState, StatusId } from '../engine/types';
+import { cardFxKind, effectSvg, enemyArt, fxOnTarget, generatedArt, icon, moveFxKind, NODE_COLOR, NODE_ICON, NODE_NAME, playerArt, poseArt, spriteHtml } from './art';
+import type { FxKind } from './art';
+import type { Pose } from './art';
 import { cardText, INTENT_NAME, RARITY_NAME, STATUS_HELP, STATUS_NAME, TYPE_NAME } from './text';
 
 const TYPE_COLOR = { attack: '#ff8a6b', skill: '#6bc8ff', power: '#ffd36b', junk: '#8a8f94' } as const;
@@ -51,6 +53,12 @@ export class GameUI {
   onNewRun: (() => void) | null = null;
   lastAction = 0;
   frozen: CombatState | null = null;
+  /** uploaded player pictures from the editor */
+  playerImages: NonNullable<PlayerDef['images']> = {};
+  pose: Pose = 'idle';
+  private poseTimer = 0;
+  enemyPoses: Record<number, Pose> = {};
+  private enemyTimers: Record<number, number> = {};
   private frozenTimer = 0;
 
   constructor(public root: HTMLElement, public content: Content) {
@@ -72,9 +80,14 @@ export class GameUI {
     if (this.frozen) return false;
     const before = this.snapshot();
     const prevCombat = run.combat;
+    const evStart = prevCombat?.events?.length ?? 0;
     const ok = act(run, a);
     if (!ok) return false;
-    if (a.t === 'travel') this.path.push(a.node);
+    const events = prevCombat?.events?.slice(evStart) ?? [];
+    if (a.t === 'travel') {
+      this.path.push(a.node);
+      this.enemyPoses = {};
+    }
     this.selected = null;
     this.lastAction = performance.now();
     if (prevCombat && run.phase !== 'combat') {
@@ -82,6 +95,7 @@ export class GameUI {
       this.frozen = prevCombat;
       this.render();
       this.floats(before, prevCombat);
+      this.animate(events, before, prevCombat);
       clearTimeout(this.frozenTimer);
       this.frozenTimer = window.setTimeout(() => {
         this.frozen = null;
@@ -90,9 +104,125 @@ export class GameUI {
     } else {
       this.render();
       this.floats(before, run.combat);
+      if (run.combat) this.animate(events, before, run.combat);
     }
     this.onAction?.();
     return true;
+  }
+
+  /** shows the attack / hit picture for a moment, then goes back to the standing one */
+  setPose(p: Pose, ms: number) {
+    this.pose = p;
+    clearTimeout(this.poseTimer);
+    this.poseTimer = window.setTimeout(() => {
+      this.pose = 'idle';
+      const el = this.root.querySelector('.player .eart');
+      if (el) {
+        el.className = 'eart pose-idle';
+        el.innerHTML = this.playerPicture('idle');
+      }
+    }, ms);
+  }
+
+  /**
+   * Plays what just happened: card effects on their targets, the player's attack pose,
+   * enemies' hit poses, then each enemy's move one after another (pose + move effect).
+   */
+  private animate(events: CombatEvent[], before: ReturnType<GameUI['snapshot']>, c: CombatState) {
+    if (!before) return;
+    const content = this.run.content;
+    const playerEl = () => this.root.querySelector('.player .eart');
+    const enemyEl = (i: number) => this.root.querySelector(`[data-ei="${i}"] .eart`);
+    const enemyTurn = events.filter((e): e is Extract<CombatEvent, { k: 'enemy' }> => e.k === 'enemy');
+    for (const ev of events) {
+      if (ev.k !== 'card') continue;
+      const def = content.cards[ev.id];
+      const kind = cardFxKind(def);
+      if (def.type === 'attack') this.setPose('attack', this.poseMs('attack', 480));
+      if (fxOnTarget(kind)) {
+        const targets = ev.all ? c.enemies.map((_, i) => i) : [ev.target];
+        for (const i of targets) this.playFx(enemyEl(i), def.fxArt, kind);
+      } else this.playFx(playerEl(), def.fxArt, kind);
+    }
+    if (!enemyTurn.length) {
+      before.enemies.forEach((b, i) => {
+        if (c.enemies[i] && c.enemies[i].hp < b.hp) this.setEnemyPose(i, 'hit');
+      });
+      if (c.player.hp < before.hp) this.setPose('hit', this.poseMs('hit', 650));
+      return;
+    }
+    const playerHurt = c.player.hp < before.hp;
+    let hurtShown = false;
+    enemyTurn.forEach((ev, j) => {
+      window.setTimeout(() => {
+        const e = c.enemies[ev.i];
+        if (!e) return;
+        const move = content.enemies[e.def].moves[ev.move];
+        if (!move) return;
+        const kind = moveFxKind(move);
+        this.setEnemyPose(ev.i, 'attack');
+        this.playFx(fxOnTarget(kind) ? playerEl() : enemyEl(ev.i), move.fxArt, kind);
+        if (kind === 'slash' && playerHurt && !hurtShown) {
+          hurtShown = true;
+          this.setPose('hit', this.poseMs('hit', 650));
+        }
+      }, 120 + j * 420);
+    });
+  }
+
+  /** an effect picture/sprite (or the built-in drawing) over an element, played once */
+  private playFx(el: Element | null, art: PoseArt | undefined, kind: FxKind) {
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const size = Math.max(140, Math.min(260, r.width));
+    const a = poseArt(art);
+    const ms = a && a.frames > 1 ? (a.frames / a.fps) * 1000 : 650;
+    const f = document.createElement('div');
+    f.className = `fxlayer ${a ? 'own' : `fx-${kind}`}`;
+    f.style.cssText = `left:${r.left + r.width / 2 - size / 2}px;top:${r.top + r.height / 2 - size / 2}px;width:${size}px;height:${size}px;--ms:${ms}ms`;
+    f.innerHTML = a ? spriteHtml(a, false) : effectSvg(kind);
+    document.body.appendChild(f);
+    window.setTimeout(() => f.remove(), ms + 80);
+  }
+
+  private enemyPicture(def: EnemyDef, pose: Pose) {
+    const own = def.images?.[pose];
+    if (own) return spriteHtml(own, pose === 'idle');
+    if (def.images?.idle) return spriteHtml(def.images.idle, true);
+    return enemyArt(def);
+  }
+
+  /** an enemy's 'attack' (acting) or 'hit' pose for a moment, then back to idle */
+  private setEnemyPose(i: number, p: Pose) {
+    const c = this.frozen ?? this.run.combat;
+    const e = c?.enemies[i];
+    if (!e) return;
+    const def = this.run.content.enemies[e.def];
+    const a = poseArt(def.images?.[p]);
+    const ms = a && a.frames > 1 ? Math.max(480, (a.frames / a.fps) * 1000) : p === 'hit' ? 420 : 480;
+    const apply = (pose: Pose) => {
+      this.enemyPoses[i] = pose;
+      const el = this.root.querySelector(`[data-ei="${i}"] .eart`);
+      if (!el) return;
+      el.className = `eart pose-${pose}`;
+      el.innerHTML = this.enemyPicture(def, pose);
+    };
+    apply(p);
+    clearTimeout(this.enemyTimers[i]);
+    this.enemyTimers[i] = window.setTimeout(() => apply('idle'), ms);
+  }
+
+  /** an uploaded sprite plays all its frames before going back to idle */
+  private poseMs(p: Pose, base: number) {
+    const a = poseArt(this.playerImages[p]);
+    return a && a.frames > 1 ? Math.max(base, (a.frames / a.fps) * 1000) : base;
+  }
+
+  playerPicture(p: Pose) {
+    const own = this.playerImages[p];
+    if (own) return spriteHtml(own, p === 'idle');
+    if (this.playerImages.idle) return spriteHtml(this.playerImages.idle, true);
+    return playerArt(this.run.content.params.playerHue, p);
   }
 
   private snapshot() {
@@ -116,13 +246,10 @@ export class GameUI {
     };
     const enemiesNow = c ? c.enemies : null;
     before.enemies.forEach((b, i) => {
-      const el = this.root.querySelector(`[data-enemy="${i}"]`);
+      const el = this.root.querySelector(`[data-ei="${i}"]`);
       const now = enemiesNow ? enemiesNow[i] : { hp: 0, block: 0 };
       const lost = b.hp - now.hp;
-      if (lost > 0) {
-        spawn(el?.querySelector('.eart') ?? el, `-${lost}`, 'dmg');
-        el?.classList.add('hit');
-      }
+      if (lost > 0) spawn(el?.querySelector('.eart') ?? el, `-${lost}`, 'dmg');
     });
     if (c) {
       const pel = this.root.querySelector('.player .eart');
@@ -357,9 +484,9 @@ export class GameUI {
         const kind = move.intent;
         const icons = kind === 'attackDefend' ? INTENT_SVG.attack + INTENT_SVG.defend : kind === 'attackDebuff' ? INTENT_SVG.attack + INTENT_SVG.debuff : INTENT_SVG[kind];
         const target = this.selected !== null && !dead;
-        return `<div class="enemy ${dead ? 'dead' : ''} ${target ? 'targetable' : ''} tier-${def.tier}" ${dead ? '' : `data-enemy="${i}"`}>
+        return `<div class="enemy ${dead ? 'dead' : ''} ${target ? 'targetable' : ''} tier-${def.tier}" data-ei="${i}" ${dead ? '' : `data-enemy="${i}"`}>
           ${dead ? '' : `<div class="intent" title="${move.name} (${INTENT_NAME[kind]})">${icons}<b>${intentNum}</b><span>${move.name}</span></div>`}
-          <div class="eart">${enemyArt(def)}</div>
+          <div class="eart pose-${this.enemyPoses[i] ?? 'idle'}">${this.enemyPicture(def, this.enemyPoses[i] ?? 'idle')}</div>
           <div class="ename">${def.name}${def.tier !== 'normal' ? `<em>${def.tier === 'boss' ? '보스' : '엘리트'}</em>` : ''}</div>
           ${this.hpBar(e.hp, e.maxHp, e.block)}
           <div class="chips">${statusChips(e.st)}</div>
@@ -379,7 +506,7 @@ export class GameUI {
     return `<div class="arena">
         <div class="clog">${logLines}</div>
         <div class="player ${this.selected !== null ? 'dim' : ''}">
-          <div class="eart">${playerArt(run.content.params.playerHue)}</div>
+          <div class="eart pose-${this.pose}">${this.playerPicture(this.pose)}</div>
           <div class="ename">${esc(run.content.params.playerName)}</div>
           ${this.hpBar(p.hp, p.maxHp, p.block)}
           <div class="chips">${statusChips(p.st)}</div>

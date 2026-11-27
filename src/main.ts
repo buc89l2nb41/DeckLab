@@ -48,9 +48,15 @@ let customSet: CustomSet = editor.current();
 let patch: Patch = [];
 let content = buildContent(patch, customSet);
 const game = new GameUI(document.querySelector('#game')!, content);
+game.playerImages = customSet.player?.images ?? {};
 const lab = new LabUI(document.querySelector('#lab')!);
 lab.set = customSet;
-const art = new ArtGen(() => game.render(), () => customSet);
+const art = new ArtGen(() => {
+  game.render();
+  if (app.dataset.view === 'edit') editor.render();
+}, () => (editor.isCustom() ? customSet : editor.set));
+editor.onGenerateArt = (it) => void art.request(it);
+editor.isArtBusy = (id) => art.isBusy(id);
 const note = () => {
   const parts: string[] = [];
   if (editor.isCustom()) parts.push('편집한 플레이어·카드·적 사용 중');
@@ -62,6 +68,7 @@ editor.onApply = (set) => {
   patch = [];
   content = buildContent(patch, customSet);
   lab.setContent(customSet);
+  game.playerImages = customSet.player?.images ?? {};
   note();
 };
 

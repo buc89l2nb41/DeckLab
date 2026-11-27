@@ -99,6 +99,7 @@ export function startCombat(run: RunState, encounterId: string): CombatState {
     rng: run.rngShuffle,
     ai: run.rngAi,
     log: run.log ? [] : null,
+    events: run.log ? [] : null,
   };
   for (const id of enc.enemies) c.enemies.push(makeEnemy(run, content.enemies[id], c));
   for (const e of c.enemies) chooseIntent(content, c, e, true);
@@ -253,6 +254,7 @@ export function playCard(run: RunState, c: CombatState, handIdx: number, target:
     if (c.attacksThisTurn === 1) for (const h of hooks) if (h.k === 'firstAttackBonus') bonus.first += h.n;
   }
   if (c.log) log(c, `카드: ${v.def.name}${inst.up ? '+' : ''}`);
+  if (c.events) c.events.push({ k: 'card', id: inst.id, target, all: v.def.target === 'all' });
   for (const fx of v.fx) {
     resolveEffect(run, c, v.def, fx, target, bonus);
     if (c.over) break;
@@ -280,6 +282,7 @@ function enemyAct(run: RunState, c: CombatState, e: EnemyState) {
   const move = def.moves[e.intent];
   const p = c.player;
   if (c.log) log(c, `${def.name}: ${move.name}`);
+  if (c.events) c.events.push({ k: 'enemy', i: c.enemies.indexOf(e), move: e.intent });
   for (const fx of move.fx) {
     if (c.over) break;
     switch (fx.k) {
@@ -401,5 +404,6 @@ export function cloneCombat(c: CombatState): CombatState {
     rng: cloneRng(c.rng),
     ai: cloneRng(c.ai),
     log: null,
+    events: null,
   };
 }

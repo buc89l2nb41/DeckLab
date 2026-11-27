@@ -1,13 +1,14 @@
 // Card / enemy / encounter editor. Edits are saved in this browser and, when the whole set
 // is valid, handed to the game (next new run) and the balance lab (next simulation).
 
-import { buildContent, defaultCards, defaultEncounters, defaultEnemies, defaultPlayer, LOCKED_CARDS, relicList, validateCards, validateEnemies, validatePlayer } from '../engine/content';
-import type { CardDef, CustomSet, Effect, EncounterDef, EnemyDef, EnemyEffect, IntentKind, PlayerDef, StatusId } from '../engine/types';
-import { ENEMY_BODIES, enemyArt, iconNames, playerArt } from './art';
+import { buildContent, defaultCards, defaultEncounters, defaultEnemies, defaultPlayer, LOCKED_CARDS, relicList, stripArt, validateCards, validateEnemies, validatePlayer } from '../engine/content';
+import type { CardDef, CustomSet, Effect, EncounterDef, EnemyDef, EnemyEffect, IntentKind, PlayerDef, PoseArt, StatusId } from '../engine/types';
+import { cardFxKind, effectSvg, ENEMY_BODIES, enemyArt, generatedArt, iconNames, moveFxKind, playerArt, poseArt, spriteHtml } from './art';
+import type { ArtItem } from './artgen';
 import { encodeShare, makeShare, readShare, shareLink } from './share';
 import type { Share, ShareParts } from './share';
 import { cardHtml } from './game';
-import { INTENT_NAME, RARITY_NAME, STATUS_NAME, TYPE_NAME } from './text';
+import { cardText, INTENT_NAME, RARITY_NAME, STATUS_NAME, TYPE_NAME } from './text';
 
 const KEY = 'decklab.set.v1';
 
@@ -43,12 +44,14 @@ function load(): FullSet | null {
   return null;
 }
 
+/** false when the browser refused (usually: storage full because of large pictures) */
 function save(s: FullSet | null) {
   try {
     if (s) localStorage.setItem(KEY, JSON.stringify(s));
     else localStorage.removeItem(KEY);
+    return true;
   } catch {
-    /* ignore */
+    return false;
   }
 }
 
@@ -101,13 +104,48 @@ function setPath(obj: unknown, path: string, value: unknown) {
   o[parts[parts.length - 1]] = value;
 }
 
+/** sets (or with undefined, removes) a picture at a dotted path, creating parent objects */
+function setArtPath(obj: object, path: string, value: PoseArt | undefined) {
+  const parts = path.split('.');
+  let o = obj as Record<string, unknown>;
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (!o[parts[i]] || typeof o[parts[i]] !== 'object') o[parts[i]] = {};
+    o = o[parts[i]] as Record<string, unknown>;
+  }
+  const last = parts[parts.length - 1];
+  if (value) o[last] = value;
+  else delete o[last];
+}
+
+function fxOnTargetLabel(kind: ReturnType<typeof moveFxKind>) {
+  return kind === 'slash' || kind === 'debuff' || kind === 'curse' ? '플레이어 위에 재생' : '자기 위에 재생';
+}
+
+/** upload slot for one picture / sprite sheet: preview, upload, clear, frames and fps */
+function artSlot(path: string, art: PoseArt | string | undefined, label: string, fallback: string, loop = false, small = false) {
+  const a = poseArt(art);
+  const ctl = a
+    ? `<div class="sprctl"><label>프레임 <input type="number" min="1" max="64" value="${a.frames}" data-imgf="${path}|frames"></label><label>fps <input type="number" min="1" max="60" value="${a.fps}" data-imgf="${path}|fps"></label></div>
+       <span class="muted">${a.frames > 1 ? `${a.frames}프레임 · ${(a.frames / a.fps).toFixed(2)}초${loop ? ' 반복' : ''}` : '한 장'}</span>`
+    : `<span class="muted">${small ? '기본 이펙트' : '기본 그림'}</span>`;
+  return `<div class="imgslot ${small ? 'small' : ''}"><div class="imgbox">${a ? spriteHtml(a, true) : fallback}</div><b>${label}</b>
+    <div class="slotbtns"><label class="ghost small upl">${a ? '바꾸기' : '올리기'}<input type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" data-img="${path}" hidden></label>
+    ${a ? `<button class="ghost small" data-a="img-clear" data-k="${path}">지우기</button>` : ''}</div>${ctl}</div>`;
+}
+
 export class EditorUI {
   set: FullSet;
   tab: 'player' | 'cards' | 'enemies' | 'encounters' = 'player';
-  dialog: null | { kind: 'export'; name: string; parts: Record<keyof ShareParts, boolean>; link?: string } | { kind: 'import'; share: Share; mode: Record<keyof ShareParts, 'replace' | 'merge' | 'skip'> } = null;
+  dialog: null | { kind: 'export'; name: string; parts: Record<keyof ShareParts, boolean>; images: boolean; link?: string } | { kind: 'import'; share: Share; mode: Record<keyof ShareParts, 'replace' | 'merge' | 'skip'> } = null;
   selCard = 0;
+  pickQ = '';
+  pickType: 'all' | 'attack' | 'skill' | 'power' = 'all';
   selEnemy = 0;
   errors: string[] = [];
+  saveFailed = false;
+  /** asks the art window to generate a picture from an item's description */
+  onGenerateArt: ((it: ArtItem) => void) | null = null;
+  isArtBusy: (id: string) => boolean = () => false;
   /** called with the set to use (or {} for the built-in content) whenever a valid edit is made */
   onApply: ((set: CustomSet) => void) | null = null;
   private timer = 0;
@@ -117,6 +155,12 @@ export class EditorUI {
     this.errors = this.validate();
     root.addEventListener('click', (ev) => this.onClick(ev));
     root.addEventListener('change', (ev) => this.onChange(ev));
+    root.addEventListener('input', (ev) => {
+      const t = ev.target as HTMLInputElement;
+      if (t.id !== 'pick-q') return;
+      this.pickQ = t.value.trim();
+      this.filterPicker();
+    });
   }
 
   /** the set to hand to the game at start-up */
@@ -134,7 +178,7 @@ export class EditorUI {
 
   private changed(rerender = true) {
     this.errors = this.validate();
-    save(this.set);
+    this.saveFailed = !save(this.set);
     if (rerender) this.render();
     clearTimeout(this.timer);
     if (!this.errors.length) this.timer = window.setTimeout(() => this.onApply?.(this.set), 250);
@@ -147,6 +191,20 @@ export class EditorUI {
     const t = ev.target as HTMLInputElement | HTMLSelectElement;
     if (t.id === 'ed-import') return this.importFile(t as HTMLInputElement);
     if (t.dataset.dlg !== undefined) return this.onDialogChange(t);
+    if (t.dataset.img !== undefined) return void this.uploadImage(t as HTMLInputElement);
+    if (t.dataset.imgf !== undefined) {
+      const [path, field] = t.dataset.imgf.split('|') as [string, 'frames' | 'fps'];
+      const item = this.currentItem();
+      const a = poseArt(getPath(item, path) as PoseArt | string | undefined);
+      if (!item || !a) return;
+      const max = field === 'frames' ? 64 : 60;
+      const sheetW = a.fw * a.frames;
+      a[field] = Math.max(1, Math.min(max, Math.round(Number(t.value) || 1)));
+      if (field === 'frames') a.fw = Math.max(1, Math.round(sheetW / a.frames)); // same sheet, new frame width
+      setArtPath(item, path, a);
+      return this.changed();
+    }
+    if (t.id === 'pick-q') return;
     if (t.dataset.deck !== undefined) {
       const id = t.dataset.deck;
       const n = Math.max(0, Math.min(20, Number(t.value) || 0));
@@ -320,7 +378,7 @@ export class EditorUI {
         this.onApply?.({});
         return;
       case 'export':
-        this.dialog = { kind: 'export', name: this.set.player.name, parts: { player: true, cards: true, enemies: true } };
+        this.dialog = { kind: 'export', name: this.set.player.name, parts: { player: true, cards: true, enemies: true }, images: true };
         return this.render();
       case 'dlg-close':
         this.dialog = null;
@@ -340,6 +398,30 @@ export class EditorUI {
       }
       case 'imp-apply':
         return this.applyImport();
+      case 'pick-add':
+      case 'pick-sub': {
+        const deck = s.player.deck;
+        const row = deck.find((x) => x.id === d.id);
+        const n = Math.max(0, Math.min(20, (row?.n ?? 0) + (a === 'pick-add' ? 1 : -1)));
+        if (row) row.n = n;
+        else if (n > 0) deck.push({ id: d.id!, n });
+        s.player.deck = deck.filter((x) => x.n > 0);
+        return this.changed();
+      }
+      case 'pf':
+        this.pickType = d.t as EditorUI['pickType'];
+        return this.render();
+      case 'gen-art': {
+        const item = this.tab === 'cards' ? card : enemy;
+        if (!item) return;
+        this.onGenerateArt?.({ id: item.id, kind: this.tab === 'cards' ? 'card' : 'enemy', name: item.name, art: item.art });
+        return this.render();
+      }
+      case 'img-clear': {
+        const item = this.currentItem();
+        if (item) setArtPath(item, d.k!, undefined);
+        return this.changed();
+      }
       case 'deck-rm':
         s.player.deck = s.player.deck.filter((x) => x.id !== d.id);
         return this.changed();
@@ -368,7 +450,9 @@ export class EditorUI {
     const formScroll = this.root.querySelector('.edform')?.scrollTop ?? 0;
     const status = this.errors.length
       ? `<div class="edstatus bad"><b>적용 안 됨</b> — 고칠 것 ${this.errors.length}개:<ul>${this.errors.slice(0, 6).map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>`
-      : `<div class="edstatus ok">${load() ? '고친 내용이 적용되었습니다. 다음 새 판과 다음 시뮬레이션부터 씁니다.' : '처음 값입니다. 고치면 자동으로 저장되고 적용됩니다.'}</div>`;
+      : this.saveFailed
+        ? `<div class="edstatus bad"><b>브라우저에 저장하지 못했습니다</b> — 저장 공간(보통 5MB)이 모자랍니다. 큰 그림이나 프레임이 많은 스프라이트를 줄이거나 지우고, 내보내기로 파일을 남겨 두세요. 지금 화면의 내용은 이 창을 닫기 전까지 적용됩니다.</div>`
+        : `<div class="edstatus ok">${load() ? '고친 내용이 적용되었습니다. 다음 새 판과 다음 시뮬레이션부터 씁니다.' : '처음 값입니다. 고치면 자동으로 저장되고 적용됩니다.'}</div>`;
     const tabs = (['player', 'cards', 'enemies', 'encounters'] as const)
       .map((t) => `<button data-a="tab" data-t="${t}" class="${this.tab === t ? 'on' : ''}">${{ player: '플레이어', cards: `카드 ${this.set.cards.filter((c) => !LOCKED_CARDS.has(c.id)).length}`, enemies: `적 ${this.set.enemies.length}`, encounters: `조우 ${this.set.encounters.length}` }[t]}</button>`)
       .join('');
@@ -431,11 +515,13 @@ export class EditorUI {
           <label>시작 덱 장수 <input type="number" data-deck="${c.id}" value="${s.player.deck.find((x) => x.id === c.id)?.n ?? 0}" min="0" max="20" style="width:58px"></label>
           <label class="chk"><input type="checkbox" data-f="exhaust" ${c.exhaust ? 'checked' : ''}> 내면 소멸</label>
           <label>아이콘 <select data-f="icon">${opts(iconNames(), c.icon, (v) => v)}</select></label>
-          <label class="wide">그림 설명 <input type="text" data-f="art" value="${esc(c.art)}"></label>
+          <label class="wide">그림 설명 <span class="inline"><input type="text" data-f="art" value="${esc(c.art)}" placeholder="예: 푸른 불꽃이 튀는 유리 플라스크">${this.genButton(c.id)}</span></label>
         </div>
         <h4>효과 <small>위에서부터 차례로 일어납니다</small></h4>
         ${this.fxRows(c.fx, 'fx')}
         <button class="ghost small" data-a="fx-add" data-l="fx">+ 효과 추가</button>
+        <h4>이펙트 <small>카드를 낼 때 ${c.type === 'attack' || cardFxKind(c) === 'debuff' ? '대상 적' : '플레이어'} 위에 한 번 재생합니다. 그림 한 장이나 스프라이트를 올리고, 없으면 기본 이펙트를 씁니다</small></h4>
+        <div class="imgslots">${artSlot('fxArt', c.fxArt, '카드 이펙트', effectSvg(cardFxKind(c)), false, true)}</div>
         <h4>강화 <small>휴식에서 정제하면 바뀌는 값</small></h4>
         <label class="chk"><input type="checkbox" data-a="up-toggle" ${c.up ? 'checked' : ''}> 강화할 수 있음</label>
         ${c.up ? `<div class="fgrid"><label>강화 비용 ${num('up.cost', c.up.cost ?? c.cost, 0, 9)}</label></div>${this.fxRows(c.up.fx ?? (c.up.fx = JSON.parse(JSON.stringify(c.fx))), 'up.fx')}<button class="ghost small" data-a="fx-add" data-l="up.fx">+ 강화 효과 추가</button>` : ''}`;
@@ -473,6 +559,7 @@ export class EditorUI {
           <div class="movehead"><input type="text" data-f="moves.${m}.name" value="${esc(mv.name)}" maxlength="12"><select data-f="moves.${m}.intent">${opts(Object.keys(INTENT_NAME) as IntentKind[], mv.intent, (v) => `표시: ${INTENT_NAME[v]}`)}</select>
           ${e.ai.kind === 'weighted' ? `<label>확률 ${num(`ai.w.${m}`, e.ai.w[m] ?? 0, 0, 999, 56)}</label>` : ''}<span class="sp"></span><button class="ghost small danger" data-a="move-del" data-m="${m}" ${moveIds.length <= 1 ? 'disabled' : ''}>행동 삭제</button></div>
           ${fxs}<button class="ghost small" data-a="mfx-add" data-m="${m}">+ 효과</button>
+          <div class="movefx">${artSlot(`moves.${m}.fxArt`, mv.fxArt, `이펙트 (${fxOnTargetLabel(moveFxKind(mv))})`, effectSvg(moveFxKind(mv)), false, true)}</div>
         </div>`;
       })
       .join('');
@@ -491,8 +578,10 @@ export class EditorUI {
           <label>모양 <select data-f="look.body">${opts(ENEMY_BODIES, e.look.body, (v) => BODY_NAME[v])}</select></label>
           <label>색 <input type="range" data-f="look.hue" min="0" max="359" value="${e.look.hue}"></label>
           <label>눈 ${num('look.eyes', e.look.eyes, 1, 4, 48)}</label>
-          <label class="wide">그림 설명 <input type="text" data-f="art" value="${esc(e.art)}"></label>
+          <label class="wide">그림 설명 <span class="inline"><input type="text" data-f="art" value="${esc(e.art)}" placeholder="예: 등에 톱니바퀴가 달린 거대한 두꺼비">${this.genButton(e.id)}</span></label>
         </div>
+        <h4>그림·스프라이트 <small>올리지 않으면 코드로 그린 적이 공격할 때 앞으로 튀어나오고, 맞을 때 뒤로 밀립니다</small></h4>
+        <div class="imgslots">${artSlot('images.idle', e.images?.idle, '기본', enemyArt(e), true)}${artSlot('images.attack', e.images?.attack, '행동할 때', enemyArt(e))}${artSlot('images.hit', e.images?.hit, '피격 (피해를 받을 때)', enemyArt(e))}</div>
         <p class="muted">나오는 곳: ${appears.length ? appears.join(', ') : '<b class="warn">어느 조우에도 없어서 게임에 나오지 않습니다 — 조우 탭에서 넣습니다</b>'}</p>
         <h4>행동</h4>${moves}<button class="ghost small" data-a="move-add">+ 행동 추가</button>
         <h4>행동 고르는 방식</h4>
@@ -501,7 +590,7 @@ export class EditorUI {
         ${seq}
         ${e.phase2 ? '<p class="muted">HP가 절반 아래로 내려가면 쓰는 2단계 행동 순서는 그대로 유지됩니다.</p>' : ''}
       </div>
-      <div class="edprev enemyprev">${enemyArt(e)}<b>${esc(e.name)}</b><span>${TIER_NAME[e.tier]} · HP ${e.hp[0]}~${e.hp[1]}</span></div>
+      <div class="edprev enemyprev">${e.images?.idle ? `<div class="prevbox">${spriteHtml(e.images.idle, true)}</div>` : enemyArt(e)}<b>${esc(e.name)}</b><span>${TIER_NAME[e.tier]} · HP ${e.hp[0]}~${e.hp[1]}</span></div>
     </div>`;
   }
 
@@ -512,7 +601,22 @@ export class EditorUI {
     const deck = p.deck
       .map((d) => `<div class="deckrow"><span class="${names.has(d.id) ? '' : 'warn'}">${esc(names.get(d.id) ?? `${d.id} (없는 카드)`)}</span><input type="number" data-deck="${esc(d.id)}" value="${d.n}" min="0" max="20" style="width:58px"><span class="u">장</span><button class="del" data-a="deck-rm" data-id="${esc(d.id)}">×</button></div>`)
       .join('');
-    const addable = this.set.cards.filter((c) => !LOCKED_CARDS.has(c.id) && !p.deck.some((d) => d.id === c.id));
+    const content = buildContent([], { cards: this.set.cards });
+    const picker = this.set.cards
+      .filter((c) => !LOCKED_CARDS.has(c.id))
+      .map((c) => {
+        const n = p.deck.find((d) => d.id === c.id)?.n ?? 0;
+        const hidden = (this.pickType !== 'all' && c.type !== this.pickType) || (this.pickQ && !c.name.toLowerCase().includes(this.pickQ.toLowerCase()));
+        return `<div class="ptile t-${c.type} ${n ? 'in' : ''}" data-a="pick-add" data-id="${esc(c.id)}" data-type="${c.type}" data-name="${esc(c.name)}" ${hidden ? 'style="display:none"' : ''} title="누르면 1장 넣기">
+          <span class="pc">${c.cost}</span><b>${esc(c.name)}</b><small>${cardText(content, { id: c.id, up: false })}</small>
+          ${n ? `<span class="pn">×${n}</span><button class="psub" data-a="pick-sub" data-id="${esc(c.id)}" title="1장 빼기">−</button>` : ''}
+        </div>`;
+      })
+      .join('');
+    const slots =
+      artSlot('images.idle', p.images?.idle, '기본', playerArt(p.hue, 'idle'), true) +
+      artSlot('images.attack', p.images?.attack, '타격 (공격 카드를 낼 때)', playerArt(p.hue, 'attack')) +
+      artSlot('images.hit', p.images?.hit, '피격 (피해를 받을 때)', playerArt(p.hue, 'hit'));
     const relics = relicList();
     return `<div class="edbody playerform">
       <div class="edform">
@@ -527,12 +631,90 @@ export class EditorUI {
           <label class="wide">시작 유물 <select data-f="relic"><option value="">없음</option>${relics.map((r) => `<option value="${r.id}" ${r.id === p.relic ? 'selected' : ''}>${esc(r.name)} — ${esc(r.text)}</option>`).join('')}</select></label>
           <label>망토 색 <input type="range" data-f="hue" min="0" max="359" value="${p.hue}"></label>
         </div>
-        <h4>시작 덱 <small>${total}장 · 카드 탭에서도 카드마다 장수를 정할 수 있습니다</small></h4>
-        <div class="decklist">${deck}</div>
-        <select data-deck-add><option value="">+ 카드 넣기</option>${addable.map((c) => `<option value="${c.id}">${esc(c.name)} (${c.cost})</option>`).join('')}</select>
+        <h4>그림·스프라이트 <small>한 장, 프레임을 가로로 이어 붙인 스프라이트 시트, 또는 프레임 파일 여러 개(파일 이름 순서)를 올립니다. 프레임은 높이 320px 이하로 줄여 저장합니다. 올리지 않으면 코드로 그린 그림을 씁니다</small></h4>
+        <div class="imgslots">${slots}</div>
+        <h4>시작 덱 <small>${total}장 · 카드를 누르면 1장 넣고, −로 1장 뺍니다</small></h4>
+        <div class="decklist">${deck || '<span class="warn">비어 있습니다</span>'}</div>
+        <div class="pickbar"><input type="text" id="pick-q" placeholder="카드 이름 찾기" value="${esc(this.pickQ)}">${(['all', 'attack', 'skill', 'power'] as const).map((t) => `<button class="ghost small ${this.pickType === t ? 'on' : ''}" data-a="pf" data-t="${t}">${t === 'all' ? '전체' : TYPE_NAME[t]}</button>`).join('')}</div>
+        <div class="picker">${picker}</div>
       </div>
-      <div class="edprev enemyprev">${playerArt(p.hue)}<b>${esc(p.name)}</b><span>HP ${p.hp} · 에너지 ${p.energy} · 카드 ${p.handSize}장 · 덱 ${total}장</span></div>
+      <div class="edprev enemyprev">${p.images?.idle ? `<div class="prevbox">${spriteHtml(p.images.idle, true)}</div>` : playerArt(p.hue)}<b>${esc(p.name)}</b><span>HP ${p.hp} · 에너지 ${p.energy} · 카드 ${p.handSize}장 · 덱 ${total}장</span></div>
     </div>`;
+  }
+
+  private currentItem(): object | undefined {
+    if (this.tab === 'player') return this.set.player;
+    if (this.tab === 'cards') return this.set.cards[this.selCard];
+    if (this.tab === 'enemies') return this.set.enemies[this.selEnemy];
+    return undefined;
+  }
+
+  private genButton(id: string) {
+    const busy = this.isArtBusy(id);
+    return `<button class="ghost small nowrap" data-a="gen-art" ${busy ? 'disabled' : ''} title="그림 설명 문장으로 그림을 만듭니다 (로컬 개발 서버 + Cursor API Key)">${busy ? '만드는 중…' : generatedArt(id) ? '설명으로 다시 생성' : '이 설명으로 그림 생성'}</button>`;
+  }
+
+  private filterPicker() {
+    const q = this.pickQ.toLowerCase();
+    this.root.querySelectorAll<HTMLElement>('.ptile').forEach((el) => {
+      const okType = this.pickType === 'all' || el.dataset.type === this.pickType;
+      const okText = !q || (el.dataset.name ?? '').toLowerCase().includes(q);
+      el.style.display = okType && okText ? '' : 'none';
+    });
+  }
+
+  /**
+   * One file: a single picture, or a sprite sheet whose frames sit side by side
+   * (frame count guessed from width / height, editable afterwards).
+   * Several files: frames in file-name order, joined into one sheet.
+   * Frames are shrunk to at most 320 px tall and stored as a webp data URL.
+   */
+  private async uploadImage(input: HTMLInputElement) {
+    const files = [...(input.files ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const path = input.dataset.img!;
+    const item = this.currentItem();
+    const isFx = path.endsWith('fxArt');
+    const maxH = isFx ? 256 : 320;
+    if (!files.length || !item) return;
+    try {
+      const bmps = await Promise.all(files.map((f) => createImageBitmap(f)));
+      let frames: number;
+      let fw: number;
+      let fh: number;
+      const cv = document.createElement('canvas');
+      const g = cv.getContext('2d')!;
+      if (bmps.length === 1) {
+        const b = bmps[0];
+        frames = b.width >= b.height * 1.5 ? Math.max(1, Math.round(b.width / b.height)) : 1;
+        const scale = Math.min(1, maxH / (frames > 1 ? b.height : Math.max(b.width, b.height)), 8192 / b.width);
+        cv.width = Math.max(1, Math.round(b.width * scale));
+        cv.height = Math.max(1, Math.round(b.height * scale));
+        g.drawImage(b, 0, 0, cv.width, cv.height);
+        fw = cv.width / frames;
+        fh = cv.height;
+      } else {
+        frames = Math.min(64, bmps.length);
+        fh = Math.min(maxH, Math.max(...bmps.map((b) => b.height)));
+        fw = Math.round(Math.max(...bmps.map((b) => (b.width * fh) / b.height)));
+        fw = Math.min(fw, Math.floor(8192 / frames));
+        cv.width = fw * frames;
+        cv.height = fh;
+        bmps.slice(0, frames).forEach((b, i) => {
+          const s = Math.min(fw / b.width, fh / b.height);
+          const w = b.width * s;
+          const h = b.height * s;
+          g.drawImage(b, i * fw + (fw - w) / 2, fh - h, w, h);
+        });
+      }
+      let url = cv.toDataURL('image/webp', 0.85);
+      if (!url.startsWith('data:image/webp')) url = cv.toDataURL('image/png');
+      const old = poseArt(getPath(item, path) as PoseArt | undefined);
+      setArtPath(item, path, { src: url, frames, fps: old?.fps ?? (path.endsWith('idle') ? 6 : isFx ? 14 : 12), fw: Math.round(fw), fh: Math.round(fh) });
+      this.changed();
+    } catch (err) {
+      alert(`그림을 읽지 못했습니다: ${(err as Error).message}`);
+    }
+    input.value = '';
   }
 
   // ---------------------------------------------------------------------------
@@ -543,10 +725,11 @@ export class EditorUI {
     if (!d || d.kind !== 'export') return {};
     const parts: ShareParts = {};
     const s = JSON.parse(JSON.stringify(this.set)) as FullSet;
-    if (d.parts.player) parts.player = s.player;
-    if (d.parts.cards) parts.cards = s.cards;
-    if (d.parts.enemies) parts.enemies = { enemies: s.enemies, encounters: s.encounters };
-    return parts;
+    const src = d.images ? s : (stripArt(s) as FullSet);
+    if (d.parts.player) parts.player = src.player;
+    if (d.parts.cards) parts.cards = src.cards;
+    if (d.parts.enemies) parts.enemies = { enemies: src.enemies, encounters: s.encounters };
+    return JSON.parse(JSON.stringify(parts));
   }
 
   private exportFile() {
@@ -588,6 +771,7 @@ export class EditorUI {
     const key = t.dataset.dlg!;
     if (d.kind === 'export') {
       if (key === 'name') d.name = t.value;
+      else if (key === 'images') d.images = (t as HTMLInputElement).checked;
       else d.parts[key as keyof ShareParts] = (t as HTMLInputElement).checked;
       d.link = undefined;
     } else {
@@ -635,6 +819,10 @@ export class EditorUI {
       const row = (k: keyof ShareParts, title: string, info: string) => `<label class="partrow"><input type="checkbox" data-dlg="${k}" ${d.parts[k] ? 'checked' : ''}><b>${title}</b><span>${info}</span></label>`;
       const any = d.parts.player || d.parts.cards || d.parts.enemies;
       const deckN = s.player.deck.reduce((n, x) => n + x.n, 0);
+      const hasArt =
+        (d.parts.player && !!s.player.images && Object.values(s.player.images).some(Boolean)) ||
+        (d.parts.cards && s.cards.some((c) => c.fxArt)) ||
+        (d.parts.enemies && s.enemies.some((e) => e.images || Object.values(e.moves).some((m) => m.fxArt)));
       return `<div class="eddialog"><div class="modalbox">
         <div class="modalhead"><h3>내보내기·공유</h3><button class="ghost" data-a="dlg-close">닫기</button></div>
         <p class="muted">나눌 부분만 고릅니다. 받는 사람은 부분마다 자기 것과 바꿀지, 합칠지, 뺄지 고를 수 있습니다. 예: 플레이어와 카드만 보내면 받는 사람이 자기 적과 싸워 볼 수 있습니다.</p>
@@ -642,6 +830,7 @@ export class EditorUI {
         ${row('player', '플레이어', `${esc(s.player.name)} · HP ${s.player.hp} · 에너지 ${s.player.energy} · 시작 덱 ${deckN}장`)}
         ${row('cards', '카드', `${s.cards.filter((c) => !LOCKED_CARDS.has(c.id)).length}장`)}
         ${row('enemies', '적·조우', `적 ${s.enemies.length}종 · 조우 ${s.encounters.length}개`)}
+        ${hasArt ? `<label class="chk"><input type="checkbox" data-dlg="images" ${d.images ? 'checked' : ''}> 올린 그림·스프라이트·이펙트도 넣기 (링크가 길어집니다)</label>` : ''}
         ${d.parts.player && !d.parts.cards ? '<p class="warn">플레이어만 보내면 시작 덱의 카드가 받는 사람에게 없을 수 있습니다. 카드도 함께 보내는 것을 권합니다.</p>' : ''}
         <div class="patchbtns"><button class="primary" data-a="exp-link" ${any ? '' : 'disabled'}>공유 링크 만들기</button><button class="ghost" data-a="exp-file" ${any ? '' : 'disabled'}>파일로 저장 (.json)</button></div>
         ${d.link ? `<div class="linkrow"><input id="ed-link" type="text" readonly value="${esc(d.link)}"><button class="ghost" data-a="exp-copy">복사</button></div><p class="muted">링크에 내용이 압축되어 들어 있습니다(${d.link.length.toLocaleString()}자). 서버 없이 이 주소를 열면 가져오기 창이 뜹니다.</p>` : ''}

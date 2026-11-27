@@ -2,7 +2,7 @@
 // Everything is drawn from code so the same id always gives the same picture.
 // If a generated picture exists (public/art/manifest.json), it is used instead.
 
-import type { EnemyDef, NodeType } from '../engine/types';
+import type { CardDef, EnemyDef, MoveDef, NodeType, PoseArt } from '../engine/types';
 
 let manifest: Record<string, string> = {};
 export async function loadArtManifest() {
@@ -14,7 +14,7 @@ export async function loadArtManifest() {
   }
 }
 export function setArt(id: string, file: string) {
-  manifest[id] = file;
+  manifest[id] = `${file}?v=${Date.now()}`; // new picture under the same name: skip the cache
 }
 export function generatedArt(id: string): string | null {
   return manifest[id] ? `art/${manifest[id]}` : null;
@@ -308,20 +308,94 @@ export function enemyArt(def: EnemyDef) {
   return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="enemy-svg"><defs>${grad(gid, h, s)}</defs>${shadow}${body}</svg>`;
 }
 
-export function playerArt(hue = 190) {
-  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="player-svg">
-    <defs><linearGradient id="cloak" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="hsl(${hue} 32% 36%)"/><stop offset="1" stop-color="hsl(${hue} 36% 17%)"/></linearGradient></defs>
-    <ellipse cx="100" cy="190" rx="58" ry="8" fill="#000" opacity="0.35"/>
-    <path d="M52 188 C52 120 66 92 100 92 C134 92 148 120 148 188Z" fill="url(#cloak)" stroke="#0c1820" stroke-width="4"/>
+export type Pose = 'idle' | 'attack' | 'hit';
+
+export type FxKind = 'slash' | 'block' | 'heal' | 'buff' | 'debuff' | 'curse';
+
+/** built-in effect drawings, used when no effect picture was uploaded */
+export function effectSvg(kind: FxKind) {
+  const body: Record<FxKind, string> = {
+    slash: `<path d="M20 160 Q90 90 180 30" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M40 175 Q105 105 190 55" stroke="#ff8a6b" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.9"/><path d="M15 130 Q75 80 150 25" stroke="#ffd0c4" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.7"/>`,
+    block: `<path d="M100 20 L165 45 V95 C165 140 135 165 100 180 C65 165 35 140 35 95 V45Z" fill="#6bc8ff55" stroke="#bfe8ff" stroke-width="7"/><path d="M100 50 V150 M60 85 H140" stroke="#e8f7ff" stroke-width="5" opacity="0.8"/>`,
+    heal: `<circle cx="100" cy="100" r="70" fill="#7ee08a33"/><path d="M100 50 V150 M50 100 H150" stroke="#9ff5a8" stroke-width="22" stroke-linecap="round"/><circle cx="40" cy="60" r="7" fill="#c9ffd0"/><circle cx="165" cy="140" r="6" fill="#c9ffd0"/>`,
+    buff: `<path d="M60 150 V80 L35 80 L70 35 L105 80 L80 80 V150Z" fill="#ffd36b" stroke="#fff3c4" stroke-width="4"/><path d="M125 160 V95 L105 95 L135 55 L165 95 L145 95 V160Z" fill="#ffd36bcc" stroke="#fff3c4" stroke-width="4"/>`,
+    debuff: `<path d="M100 100 m-60 0 a60 60 0 1 0 120 0 a45 45 0 1 0 -90 0 a30 30 0 1 0 60 0 a15 15 0 1 0 -30 0" stroke="#c89cf0" stroke-width="9" fill="none" stroke-linecap="round"/>`,
+    curse: `<path d="M30 140 C40 100 70 110 80 85 C90 60 125 70 128 95 C150 90 175 110 172 140 C170 170 30 170 30 140Z" fill="#8a8f94" stroke="#d0d4d8" stroke-width="5"/><circle cx="80" cy="130" r="7" fill="#2a2d30"/><circle cx="125" cy="125" r="7" fill="#2a2d30"/>`,
+  };
+  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="fxsvg fx-${kind}">${body[kind]}</svg>`;
+}
+
+export function cardFxKind(def: CardDef): FxKind {
+  if (def.type === 'attack') return 'slash';
+  const f = def.fx[0];
+  if (!f) return 'buff';
+  if (f.k === 'block') return 'block';
+  if (f.k === 'heal') return 'heal';
+  if (f.k === 'apply' || f.k === 'double') return 'debuff';
+  return 'buff';
+}
+
+export function moveFxKind(m: MoveDef): FxKind {
+  if (m.fx.some((f) => f.k === 'atk')) return 'slash';
+  if (m.fx.some((f) => f.k === 'heal')) return 'heal';
+  if (m.fx.some((f) => f.k === 'junk')) return 'curse';
+  if (m.fx.some((f) => f.k === 'debuff')) return 'debuff';
+  if (m.fx.some((f) => f.k === 'block' || f.k === 'blockAll') && !m.fx.some((f) => f.k === 'buff')) return 'block';
+  return 'buff';
+}
+
+/** effect kinds that land on the other side (enemy for cards, player for enemy moves) */
+export function fxOnTarget(kind: FxKind) {
+  return kind === 'slash' || kind === 'debuff' || kind === 'curse';
+}
+
+/** accepts the older plain data-URL form too */
+export function poseArt(v: PoseArt | string | undefined): PoseArt | null {
+  if (!v) return null;
+  if (typeof v === 'string') return { src: v, frames: 1, fps: 8, fw: 1, fh: 1 };
+  return v;
+}
+
+/** one picture, or an animated sprite sheet (loops for idle, plays once for attack/hit) */
+export function spriteHtml(v: PoseArt | string | undefined, loop: boolean) {
+  const a = poseArt(v);
+  if (!a) return '';
+  if (a.frames <= 1) return `<img class="pimg" src="${a.src}" alt="">`;
+  const dur = (a.frames / a.fps).toFixed(3);
+  return `<div class="sprite ${loop ? 'loop' : 'once'}" style="--n:${a.frames};--dur:${dur}s;background-image:url('${a.src}');aspect-ratio:${a.fw}/${a.fh}"></div>`;
+}
+
+/** the default player, drawn in code; attack throws the flask, hit flinches backwards */
+export function playerArt(hue = 190, pose: Pose = 'idle') {
+  const gid = `cloak_${pose}_${hue}`;
+  const eyes =
+    pose === 'hit'
+      ? `<path d="M80 77 l12 12 M92 77 l-12 12 M108 77 l12 12 M120 77 l-12 12" stroke="#ff6b5e" stroke-width="3.5" stroke-linecap="round"/>`
+      : `<circle cx="83" cy="80" r="3" fill="#fff"/><circle cx="111" cy="80" r="3" fill="#fff"/>`;
+  const mouth = pose === 'hit' ? `<ellipse cx="100" cy="106" rx="6" ry="5" fill="#7a4a3a"/>` : pose === 'attack' ? `<path d="M88 102 q12 10 24 0" stroke="#7a4a3a" stroke-width="3.5" fill="none" stroke-linecap="round"/>` : `<path d="M90 104 q10 6 20 0" stroke="#7a4a3a" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  const arm =
+    pose === 'attack'
+      ? `<path d="M128 132 C146 124 160 118 176 112" stroke="#f1c9a5" stroke-width="10" stroke-linecap="round"/>
+         <g transform="translate(182 84) rotate(40)"><path d="M-14 16 L-6 2 V-14 H4 V2 L12 16 A6 6 0 0 1 8 26 H-10 A6 6 0 0 1 -14 16Z" fill="#a5ff7a" opacity="0.9" stroke="#0c1820" stroke-width="3"/></g>
+         <path d="M150 104 q12 -18 26 -26 M154 116 q16 -10 30 -10" stroke="#a5ff7a" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.7"/>
+         <circle cx="196" cy="70" r="4" fill="#a5ff7a"/><circle cx="190" cy="56" r="3" fill="#a5ff7a"/><circle cx="198" cy="100" r="3" fill="#a5ff7a"/>`
+      : `<path d="M140 130 L150 116 V100 H160 V116 L170 130 A6 6 0 0 1 166 140 H144 A6 6 0 0 1 140 130Z" fill="#a5ff7a" opacity="0.85" stroke="#0c1820" stroke-width="3"/>
+         <path d="M128 140 C138 136 142 132 146 128" stroke="#f1c9a5" stroke-width="10" stroke-linecap="round"/>
+         <circle cx="156" cy="92" r="3" fill="#a5ff7a"/><circle cx="162" cy="80" r="2" fill="#a5ff7a"/>`;
+  const body = `
+    <path d="M52 188 C52 120 66 92 100 92 C134 92 148 120 148 188Z" fill="url(#${gid})" stroke="#0c1820" stroke-width="4"/>
     <path d="M60 80 C60 36 140 36 140 80 L136 112 C120 124 80 124 64 112Z" fill="hsl(${hue} 32% 28%)" stroke="#0c1820" stroke-width="4"/>
     <ellipse cx="100" cy="88" rx="30" ry="28" fill="#f1c9a5"/>
     <rect x="70" y="74" width="60" height="18" rx="9" fill="#1d2b33"/>
     <circle cx="86" cy="83" r="10" fill="#7ee0ff" stroke="#c7a35a" stroke-width="4"/><circle cx="114" cy="83" r="10" fill="#7ee0ff" stroke="#c7a35a" stroke-width="4"/>
-    <circle cx="83" cy="80" r="3" fill="#fff"/><circle cx="111" cy="80" r="3" fill="#fff"/>
-    <path d="M90 104 q10 6 20 0" stroke="#7a4a3a" stroke-width="3" fill="none" stroke-linecap="round"/>
+    ${eyes}${mouth}
     <path d="M96 128 L104 128 L104 188 L96 188Z" fill="#c7a35a" opacity="0.6"/>
-    <path d="M140 130 L150 116 V100 H160 V116 L170 130 A6 6 0 0 1 166 140 H144 A6 6 0 0 1 140 130Z" fill="#a5ff7a" opacity="0.85" stroke="#0c1820" stroke-width="3"/>
-    <path d="M128 140 C138 136 142 132 146 128" stroke="#f1c9a5" stroke-width="10" stroke-linecap="round"/>
-    <circle cx="156" cy="92" r="3" fill="#a5ff7a"/><circle cx="162" cy="80" r="2" fill="#a5ff7a"/>
+    ${arm}`;
+  const tilt = pose === 'attack' ? 'rotate(6 100 190) translate(6 0)' : pose === 'hit' ? 'rotate(-9 100 190) translate(-10 0)' : '';
+  const flash = pose === 'hit' ? `<path d="M30 40 l10 6 M24 70 l12 2 M34 100 l10 -4" stroke="#ff6b5e" stroke-width="4" stroke-linecap="round"/>` : '';
+  return `<svg viewBox="0 0 210 200" xmlns="http://www.w3.org/2000/svg" class="player-svg pose-${pose}">
+    <defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="hsl(${hue} 32% 36%)"/><stop offset="1" stop-color="hsl(${hue} 36% 17%)"/></linearGradient></defs>
+    <ellipse cx="100" cy="190" rx="58" ry="8" fill="#000" opacity="0.35"/>
+    ${flash}<g transform="${tilt}" >${body}</g>
   </svg>`;
 }
