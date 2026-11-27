@@ -103,7 +103,7 @@ if (!skipBrowser) {
   try {
     const b = await chromium.launch({ channel: 'chrome', headless: true });
     const page = await b.newPage();
-    await page.goto(`http://localhost:${port}/?seed=1`);
+    await page.goto(`http://localhost:${port}/?seed=1&view=lab`);
     await page.waitForFunction('window.__dl !== undefined');
     const bench = (runs: number, bot: BotId, workers: number) =>
       page.evaluate(([r, bt, w]) => (window as unknown as { __dl: { bench: (a: number, b: string, c: number) => Promise<BrowserBench> } }).__dl.bench(r as number, bt as string, w as number), [runs, bot, workers] as const);

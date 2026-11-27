@@ -69,10 +69,14 @@ b { font-weight: 700; }
 .sub { color: var(--muted); margin: 0; }
 
 /* ---------------- map */
-.mapwrap { flex: 1; display: flex; flex-direction: column; padding: 18px 22px; gap: 8px; }
+.mapwrap { flex: 1; display: flex; gap: 20px; padding: 18px 22px 0; min-height: 0; }
+.mapside { width: 240px; flex: none; display: flex; flex-direction: column; gap: 18px; }
 .maphead h2 { font-size: 22px; }
-.maphead p { margin: 4px 0 0; color: var(--muted); }
-.map { width: 100%; flex: 1; min-height: 0; }
+.maphead p { margin: 6px 0 0; color: var(--muted); line-height: 1.5; }
+.mapscroll { flex: 1; overflow-y: auto; min-height: 0; display: flex; justify-content: center; scroll-behavior: smooth; mask-image: linear-gradient(transparent, #000 40px, #000 calc(100% - 20px), transparent); }
+.mapscroll::-webkit-scrollbar { width: 8px; }
+.mapscroll::-webkit-scrollbar-thumb { background: #22343d; border-radius: 4px; }
+.map { flex: none; max-width: 100%; height: auto; }
 .pipe-out { fill: none; stroke: #0a1418; stroke-width: 11; }
 .pipe { fill: none; stroke: #2a434d; stroke-width: 6; stroke-linecap: round; }
 .pipe.on { stroke: #4fd8e8aa; }
@@ -88,10 +92,11 @@ b { font-weight: 700; }
 .mnode.reach .halo { opacity: 1; animation: pulse 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .mnode.reach:hover .flaskbg { fill: #234552; }
 @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.18); opacity: 0.3; } }
-.coltxt { fill: var(--muted); font-size: 13px; text-anchor: middle; }
-.legend { display: flex; gap: 16px; color: var(--muted); font-size: 13px; }
+.coltxt { fill: var(--muted); font-size: 14px; text-anchor: middle; }
+.coltxt.cur { fill: var(--cyan); font-weight: 700; }
+.legend { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 14px; }
 .lg { display: inline-flex; align-items: center; gap: 4px; }
-.lgi svg { width: 20px; height: 20px; }
+.lgi svg { width: 22px; height: 22px; }
 
 /* ---------------- combat */
 .arena { flex: 1; display: flex; align-items: flex-end; justify-content: space-between; padding: 18px 40px 26px; gap: 18px; min-height: 0; position: relative;
@@ -257,3 +262,16 @@ code { background: #ffffff10; padding: 1px 5px; border-radius: 4px; }
 .banner { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); font-size: 64px; font-weight: 900; letter-spacing: 0.1em; color: var(--amber); text-shadow: 0 0 30px #f2b84b88, 0 4px 0 #000; animation: bannerin 0.35s ease-out; pointer-events: none; }
 .banner.lost { color: var(--red); text-shadow: 0 0 30px #ff6b5e88, 0 4px 0 #000; }
 @keyframes bannerin { from { opacity: 0; transform: translate(-50%, -50%) scale(1.6); } }
+
+.viewtabs { display: flex; gap: 4px; background: #ffffff08; border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.viewtabs button { background: none; border: 0; border-radius: 7px; padding: 5px 14px; color: var(--muted); font-size: 14px; }
+.viewtabs button.on { background: #4fd8e822; color: var(--text); box-shadow: inset 0 0 0 1px #4fd8e866; }
+#app[data-view='play'] .split { grid-template-columns: minmax(0, 1fr); }
+#app[data-view='play'] .lab { display: none; }
+#app[data-view='play'] .game { border-right: 0; }
+#app[data-view='play'] .mapside { width: 300px; }
+#app[data-view='play'] .arena { width: 100%; max-width: 1360px; margin: 0 auto; padding-left: 60px; padding-right: 60px; }
+#app[data-view='play'] .enemies { justify-content: flex-end; gap: 40px; }
+#app[data-view='play'] .enemies.n1 .eart, #app[data-view='play'] .player .eart { width: 280px; height: 280px; }
+#app[data-view='play'] .tray { width: 100%; max-width: 1360px; margin: 0 auto; }
+#app[data-view='play'] .clog { left: max(24px, calc(50% - 660px)); }

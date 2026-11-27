@@ -14,6 +14,10 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
   <header class="appbar">
     <div class="logo"><span class="mark">◆</span> DECK LAB <small>덱빌더 + 밸런스 시뮬레이터</small></div>
+    <div class="viewtabs">
+      <button data-view="play">플레이</button>
+      <button data-view="lab">플레이 + 밸런스 실험실</button>
+    </div>
     <div class="appctl">
       <label>시드 <input id="seed" type="number" min="1" max="99999999"></label>
       <button class="ghost" id="newrun">새 판</button>
@@ -51,6 +55,20 @@ lab.onPatch = (patch) => {
   document.querySelector('#patchnote')!.textContent = patch.length ? '조정한 수치는 다음 새 판부터 적용됩니다' : '';
 };
 newRun();
+
+// views: the game alone, or the game next to the balance lab
+type View = 'play' | 'lab';
+function setView(v: View) {
+  app.dataset.view = v;
+  document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+  const url = new URL(location.href);
+  url.searchParams.set('view', v);
+  history.replaceState(null, '', url);
+  game.render();
+  if (v === 'lab') requestAnimationFrame(() => lab.draw());
+}
+document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view as View)));
+setView(params.get('view') === 'lab' ? 'lab' : 'play');
 
 // hooks for scripted recording and debugging
 function selectorsFor(a: Action): string[] {

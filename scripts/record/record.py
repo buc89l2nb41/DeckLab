@@ -110,7 +110,7 @@ def main():
             browser = pw.chromium.launch(channel="chrome", headless=True)
             ctx = browser.new_context(viewport={"width": 1920, "height": 1080}, device_scale_factor=1)
             page = ctx.new_page()
-            page.goto(f"http://localhost:{PORT}/?seed={args.seed}")
+            page.goto(f"http://localhost:{PORT}/?seed={args.seed}&view=lab")
             page.wait_for_function("window.__dl !== undefined")
             page.evaluate(CURSOR)
             page.mouse.move(700, 620)

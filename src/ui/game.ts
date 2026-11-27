@@ -254,6 +254,7 @@ export class GameUI {
         break;
     }
     this.root.innerHTML = `${top}<div class="stage phase-${this.frozen ? 'combat' : run.phase}">${body}</div>${this.modalView()}`;
+    if (!this.frozen && run.phase === 'map') this.scrollMap();
   }
 
   private topBar() {
@@ -280,26 +281,36 @@ export class GameUI {
   private mapView() {
     const run = this.run;
     const m = run.map;
-    const W = 1000, H = 470;
-    const px = (col: number) => 60 + (col * (W - 120)) / (m.cols - 1);
-    const py = (row: number) => 70 + (row * (H - 140)) / (m.rows - 1);
+    // floors go from the bottom (1) to the top (boss)
+    const W = 620, step = 92, H = 110 + step * (m.cols - 1);
+    const px = (row: number) => 110 + (row * (W - 180)) / (m.rows - 1);
+    const py = (col: number) => H - 60 - col * step;
     const reach = new Set(reachableNodes(run));
     const visited = new Set(this.path);
     let edges = '';
     for (const n of m.nodes) {
       for (const id of n.next) {
         const b = m.nodes[id];
-        const x1 = px(n.col), y1 = py(n.row), x2 = px(b.col), y2 = py(b.row);
-        const mx = (x1 + x2) / 2;
+        const x1 = px(n.row), y1 = py(n.col), x2 = px(b.row), y2 = py(b.col);
+        const my = (y1 + y2) / 2;
         const on = visited.has(n.id) && (visited.has(b.id) || (n.id === run.node && reach.has(b.id)));
-        const d = `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`;
+        const d = `M${x1} ${y1} C${x1} ${my} ${x2} ${my} ${x2} ${y2}`;
         edges += `<path d="${d}" class="pipe-out"/><path d="${d}" class="pipe ${on ? 'on' : ''} ${n.id === run.node && reach.has(b.id) ? 'next' : ''}"/>`;
+      }
+    }
+    if (run.node < 0) {
+      // entrance below the first floor
+      const ex = px(1.5), ey = H - 8;
+      for (const id of reach) {
+        const b = m.nodes[id];
+        const d = `M${ex} ${ey} C${ex} ${ey - 30} ${px(b.row)} ${py(0) + 30} ${px(b.row)} ${py(0)}`;
+        edges += `<path d="${d}" class="pipe-out"/><path d="${d}" class="pipe next"/>`;
       }
     }
     let nodes = '';
     for (const n of m.nodes) {
-      const x = px(n.col), y = py(n.row);
-      const r = n.type === 'boss' ? 38 : n.type === 'elite' ? 26 : 22;
+      const x = px(n.row), y = py(n.col);
+      const r = n.type === 'boss' ? 40 : n.type === 'elite' ? 27 : 23;
       const cls = `${reach.has(n.id) ? 'reach' : ''} ${visited.has(n.id) ? 'visited' : ''} ${n.id === run.node ? 'here' : ''}`;
       const ic = icon(NODE_ICON[n.type], NODE_COLOR[n.type]).replace('<svg ', `<svg x="${x - r * 0.72}" y="${y - r * 0.72}" width="${r * 1.44}" height="${r * 1.44}" `);
       nodes += `<g class="mnode ${cls}" ${reach.has(n.id) ? `data-node="${n.id}"` : ''} style="--nc:${NODE_COLOR[n.type]}">
@@ -308,15 +319,27 @@ export class GameUI {
         ${ic}
       </g>`;
     }
-    const cols = Array.from({ length: m.cols }, (_, c) => `<text x="${px(c)}" y="${H - 12}" class="coltxt">${c + 1}</text>`).join('');
+    const floors = Array.from({ length: m.cols }, (_, c) => `<text x="30" y="${py(c) + 5}" class="coltxt ${c === run.floor ? 'cur' : ''}">${c === m.cols - 1 ? '보스' : `${c + 1}층`}</text>`).join('');
     const legend = (Object.keys(NODE_NAME) as (keyof typeof NODE_NAME)[])
       .map((k) => `<span class="lg"><span class="lgi" style="color:#cfe">${icon(NODE_ICON[k], NODE_COLOR[k])}</span>${NODE_NAME[k]}</span>`)
       .join('');
     return `<div class="mapwrap">
-      <div class="maphead"><h2>실험실 지도</h2><p>${run.node < 0 ? '왼쪽 입구에서 시작합니다. 빛나는 칸을 골라 이동합니다.' : '이어진 관을 따라 다음 칸을 고릅니다.'}</p></div>
-      <svg class="map" viewBox="0 0 ${W} ${H}">${edges}${nodes}${cols}</svg>
-      <div class="legend">${legend}</div>
+      <div class="mapside">
+        <div class="maphead"><h2>실험실 지도</h2><p>${run.node < 0 ? '아래 입구에서 시작해 위쪽 보스까지 올라갑니다. 빛나는 칸을 골라 이동합니다.' : '이어진 관을 따라 위층의 다음 칸을 고릅니다.'}</p></div>
+        <div class="legend">${legend}</div>
+      </div>
+      <div class="mapscroll"><svg class="map" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${edges}${nodes}${floors}</svg></div>
     </div>`;
+  }
+
+  /** keeps the floor you can move to in view (the map is taller than the screen) */
+  private scrollMap() {
+    const box = this.root.querySelector<HTMLElement>('.mapscroll');
+    const target = this.root.querySelector<SVGGElement>('.mnode.reach') ?? this.root.querySelector<SVGGElement>('.mnode.here');
+    if (!box || !target) return;
+    const b = box.getBoundingClientRect();
+    const t = target.getBoundingClientRect();
+    box.scrollTop += t.top + t.height / 2 - (b.top + b.height * 0.62);
   }
 
   private combatView() {
