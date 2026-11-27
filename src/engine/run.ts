@@ -37,7 +37,7 @@ export function newRun(seed: number, content: Content, opts: { log?: boolean } =
     bought: [],
     log: opts.log ? [] : null,
   };
-  gainRelic(run, p.startRelic);
+  if (p.startRelic) gainRelic(run, p.startRelic);
   return run;
 }
 

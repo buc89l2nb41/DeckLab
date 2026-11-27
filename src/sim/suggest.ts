@@ -2,6 +2,7 @@
 import { buildContent, getPatchValue } from '../engine/content';
 import type { Patch } from '../engine/content';
 import type { Summary } from './sim';
+import type { Content } from '../engine/types';
 
 const STATUS_LABEL: Record<string, string> = { str: '출력', dex: '결정', weak: '둔화', vuln: '균열', corrode: '부식', thorns: '가시', reflux: '순환 방벽', catalyst: '촉매', philo: '현자의 증기', grow: '증식' };
 const FX_LABEL: Record<string, string> = { dmg: '피해', block: '방어막', draw: '뽑기', energy: '에너지', heal: '회복', loseHp: 'HP 잃기', dmgPer: '추가 피해', dmgBlock: '방어막 비율', double: '두 배' };
@@ -17,8 +18,7 @@ export interface Field {
 export const CARD_FACTOR = 0.75;
 export const ENEMY_FACTOR = 0.8;
 
-export function suggestFields(sum: Summary): Field[] {
-  const content = buildContent();
+export function suggestFields(sum: Summary, content: Content = buildContent()): Field[] {
   const out: Field[] = [];
   const card = sum.flagCard;
   if (card) {
@@ -46,8 +46,7 @@ export function suggestFields(sum: Summary): Field[] {
 }
 
 /** builds a patch from field values; upgraded versions keep their difference to the base value */
-export function fieldsToPatch(fields: Field[], values: number[]): Patch {
-  const base = buildContent();
+export function fieldsToPatch(fields: Field[], values: number[], base: Content = buildContent()): Patch {
   const patch: Patch = [];
   fields.forEach((f, i) => {
     const v = values[i];

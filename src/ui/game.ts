@@ -269,7 +269,7 @@ export class GameUI {
       .join('');
     const floor = run.floor < 0 ? '출발 전' : `${run.floor + 1} / ${run.map.cols}층`;
     return `<div class="runbar">
-      <div class="who">${'<span class="hero-dot"></span>'}견습 연금술사</div>
+      <div class="who"><span class="hero-dot"></span>${esc(run.content.params.playerName)}</div>
       <div class="stat hp"><span class="lbl">HP</span><b>${hp}</b>/${run.maxHp}</div>
       <div class="stat gold"><span class="lbl">골드</span><b>${run.gold}</b></div>
       <div class="stat"><span class="lbl">위치</span><b>${floor}</b></div>
@@ -379,8 +379,8 @@ export class GameUI {
     return `<div class="arena">
         <div class="clog">${logLines}</div>
         <div class="player ${this.selected !== null ? 'dim' : ''}">
-          <div class="eart">${playerArt()}</div>
-          <div class="ename">견습 연금술사</div>
+          <div class="eart">${playerArt(run.content.params.playerHue)}</div>
+          <div class="ename">${esc(run.content.params.playerName)}</div>
           ${this.hpBar(p.hp, p.maxHp, p.block)}
           <div class="chips">${statusChips(p.st)}</div>
         </div>

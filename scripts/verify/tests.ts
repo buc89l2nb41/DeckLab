@@ -1,6 +1,6 @@
 // Rules-engine tests: card effects, turn order, relics, determinism.
 import { attackDamage, endTurn, playCard, startCombat } from '../../src/engine/combat';
-import { buildContent } from '../../src/engine/content';
+import { buildContent, defaultCards, defaultEncounters, defaultEnemies, defaultPlayer, validateCards, validateEnemies, validatePlayer } from '../../src/engine/content';
 import { act, newRun } from '../../src/engine/run';
 import type { CombatState, RunState } from '../../src/engine/types';
 import { emptyAgg, mergeAgg, playRun, simulate } from '../../src/sim/sim';
@@ -267,6 +267,39 @@ export function runTests() {
     const r1 = newRun(42, content);
     const r2 = newRun(42, buildContent([{ path: ['cards', 'acid_shot', 'fx', 0, 'n'], value: 7 }]));
     eq('수치를 바꿔도 같은 시드의 지도는 같음 (용도별 RNG 스트림)', JSON.stringify(r1.map) === JSON.stringify(r2.map), true);
+  }
+
+  // -------------------------------------------------------------------------
+  group = '편집한 카드·적';
+  {
+    const cards = defaultCards().filter((c) => c.id !== 'meltdown');
+    cards.push({ id: 'c_test', name: '시험 카드', cost: 0, type: 'attack', rarity: 'common', target: 'enemy', fx: [{ k: 'dmg', n: 3 }, { k: 'draw', n: 1 }], icon: 'flask', art: '' });
+    const player = defaultPlayer();
+    player.deck[0].n = 3;
+    player.hp = 80;
+    player.energy = 4;
+    const enemies = defaultEnemies().filter((e) => e.id !== 'lab_rat');
+    enemies.push({ id: 'e_test', name: '시험 적', tier: 'normal', hp: [30, 30], moves: { m1: { name: '때리기', intent: 'attack', fx: [{ k: 'atk', n: 9 }] } }, ai: { kind: 'cycle', seq: ['m1'] }, look: { body: 'blob', hue: 90, eyes: 2 }, art: '' });
+    const encounters = defaultEncounters().filter((x) => !x.enemies.includes('lab_rat'));
+    encounters.push({ id: 'x_test', pool: 'easy', enemies: ['e_test', 'e_test'] });
+    const set = { player, cards, enemies, encounters };
+    eq('편집한 세트는 검사를 통과', [...validatePlayer(player, cards), ...validateCards(cards), ...validateEnemies(enemies, encounters)], []);
+    const cc = buildContent([], set);
+    eq('지운 카드·적은 없고, 추가한 카드·적은 있음', [!!cc.cards.meltdown, !!cc.cards.c_test, !!cc.enemies.lab_rat, !!cc.enemies.e_test], [false, true, false, true]);
+    eq('플레이어 시작 덱·HP·에너지 반영 (산성탄 3 + 유리막 4 + 촉매 주입 1, HP 80, 에너지 3→4)', [cc.params.starterDeck.length, newRun(1, cc).maxHp, cc.params.energy], [8, 80, 4]);
+    eq('추가한 카드는 보상 후보에 들어감', cc.rewardPool.common.includes('c_test'), true);
+    const a1 = JSON.stringify({ ...simulate([], 'greedy', 1, 200, undefined, 100, set), ms: 0 });
+    const a2 = JSON.stringify({ ...simulate([], 'greedy', 1, 200, undefined, 100, set), ms: 0 });
+    eq('편집한 세트로 200판: 두 번 돌려도 같은 결과', a1 === a2, true);
+    const fought = JSON.parse(a1).fights[cc.enemyIds.indexOf('e_test')];
+    check('추가한 적이 실제 전투에 나옴', fought > 0, `${fought}번`);
+    const bad = { ...defaultPlayer(), deck: [{ id: 'acid_shot', n: 2 }, { id: 'no_such_card', n: 3 }] };
+    const be = validatePlayer(bad, defaultCards());
+    check('시작 덱이 5장 미만이거나 없는 카드를 쓰면 검사에서 걸림', be.some((e) => e.includes('2장')) && be.some((e) => e.includes('no_such_card')), be.join(' / '));
+    const loop = defaultCards();
+    loop.push({ id: 'c_loop', name: '무한', cost: 0, type: 'skill', rarity: 'common', target: 'self', fx: [{ k: 'draw', n: 1 }], icon: 'loop', art: '' });
+    const r = playRun(buildContent([], { cards: loop, player: { ...defaultPlayer(), deck: [{ id: 'c_loop', n: 10 }, { id: 'acid_shot', n: 5 }] } }), 3, 'greedy');
+    check('0비용 카드만 계속 내는 덱도 한 판이 끝남 (턴당 60장 제한)', r.phase === 'won' || r.phase === 'lost', r.phase);
   }
   return results;
 }

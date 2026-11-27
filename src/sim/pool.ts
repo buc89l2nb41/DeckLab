@@ -1,6 +1,7 @@
 import { buildContent } from '../engine/content';
 import type { Patch } from '../engine/content';
 import type { BotId } from '../engine/bots';
+import type { CustomSet } from '../engine/types';
 import { emptyAgg, mergeAgg } from './sim';
 import type { Agg } from './sim';
 import type { SimJob } from './worker';
@@ -26,11 +27,11 @@ export class SimPool {
     this.cancelled = true;
   }
 
-  run(opts: { patch: Patch; bot: BotId; seedStart: number; runs: number; chunk?: number }, onUpdate: (agg: Agg, wallMs: number) => void): Promise<PoolResult> {
+  run(opts: { patch: Patch; bot: BotId; seedStart: number; runs: number; chunk?: number; set?: CustomSet }, onUpdate: (agg: Agg, wallMs: number) => void): Promise<PoolResult> {
     const chunk = opts.chunk ?? 100;
     const job = ++this.job;
     this.cancelled = false;
-    const agg = emptyAgg(buildContent(opts.patch));
+    const agg = emptyAgg(buildContent(opts.patch, opts.set));
     let next = 0;
     let done = 0;
     const total = opts.runs;
@@ -39,7 +40,7 @@ export class SimPool {
       const feed = (w: Worker) => {
         if (this.cancelled || next >= total) return false;
         const count = Math.min(chunk, total - next);
-        const msg: SimJob = { job, patch: opts.patch, bot: opts.bot, start: opts.seedStart + next, count };
+        const msg: SimJob = { job, patch: opts.patch, bot: opts.bot, start: opts.seedStart + next, count, set: opts.set };
         next += count;
         w.postMessage(msg);
         return true;

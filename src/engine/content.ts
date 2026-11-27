@@ -1,4 +1,4 @@
-import type { CardDef, Content, EncounterDef, EnemyDef, Params, RelicDef } from './types';
+import type { CardDef, Content, CustomSet, EncounterDef, EnemyDef, Params, PlayerDef, RelicDef } from './types';
 
 // ---------------------------------------------------------------------------
 // Cards. Theme: an apprentice alchemist in a lab that has come alive.
@@ -180,10 +180,12 @@ export const BASE_PARAMS: Params = {
   startGold: 90,
   energy: 3,
   handSize: 5,
-  starterDeck: ['acid_shot', 'acid_shot', 'acid_shot', 'acid_shot', 'acid_shot', 'glass_ward', 'glass_ward', 'glass_ward', 'glass_ward', 'catalyst_jab'],
+  starterDeck: [], // filled from the player definition
   startRelic: 'notebook',
   restHealPct: 30,
   removeCost: 70,
+  playerName: '견습 연금술사',
+  playerHue: 190,
   floors: 13,
 };
 
@@ -205,8 +207,129 @@ function index<T extends { id: string }>(items: T[]) {
   return out;
 }
 
-export function buildContent(patch: Patch = []): Content {
-  const raw = JSON.parse(JSON.stringify({ cards: index(CARDS), enemies: index(ENEMIES), relics: index(RELICS), params: BASE_PARAMS }));
+const PLAYER: PlayerDef = {
+  name: BASE_PARAMS.playerName,
+  hp: BASE_PARAMS.startHp,
+  energy: BASE_PARAMS.energy,
+  handSize: BASE_PARAMS.handSize,
+  gold: BASE_PARAMS.startGold,
+  relic: BASE_PARAMS.startRelic,
+  restHealPct: BASE_PARAMS.restHealPct,
+  hue: BASE_PARAMS.playerHue,
+  deck: [
+    { id: 'acid_shot', n: 5 },
+    { id: 'glass_ward', n: 4 },
+    { id: 'catalyst_jab', n: 1 },
+  ],
+};
+
+export function defaultPlayer(): PlayerDef {
+  return JSON.parse(JSON.stringify(PLAYER));
+}
+
+/** relics a player may start with */
+export function relicList() {
+  return RELICS.map((r) => ({ id: r.id, name: r.name, text: r.text }));
+}
+
+/** problems in a player definition, given the card list it will be used with */
+export function validatePlayer(p: PlayerDef, cards: CardDef[]): string[] {
+  const errs: string[] = [];
+  if (!p.name.trim()) errs.push('플레이어: 이름이 비어 있습니다');
+  if (!(p.hp >= 1 && p.hp <= 999)) errs.push('플레이어: HP는 1~999입니다');
+  if (!(p.energy >= 1 && p.energy <= 10)) errs.push('플레이어: 에너지는 1~10입니다');
+  if (!(p.handSize >= 1 && p.handSize <= 10)) errs.push('플레이어: 뽑는 카드 수는 1~10입니다');
+  if (!(p.gold >= 0 && p.gold <= 9999)) errs.push('플레이어: 시작 골드는 0~9999입니다');
+  if (!(p.restHealPct >= 0 && p.restHealPct <= 100)) errs.push('플레이어: 휴식 회복은 0~100%입니다');
+  if (p.relic && !RELICS.some((r) => r.id === p.relic)) errs.push(`플레이어: 없는 유물(${p.relic})입니다`);
+  const ids = new Set(cards.map((c) => c.id));
+  for (const d of p.deck) if (!ids.has(d.id)) errs.push(`플레이어: 시작 덱의 카드(${d.id})가 카드 목록에 없습니다 — 그 카드를 함께 가져오거나 시작 덱에서 뺍니다`);
+  const total = p.deck.reduce((n, d) => n + (ids.has(d.id) ? d.n : 0), 0);
+  if (total < 5) errs.push(`플레이어: 시작 덱이 ${total}장입니다. 최소 5장이 필요합니다`);
+  return errs;
+}
+
+/** a fresh copy of the built-in card list (the card editor starts from this) */
+export function defaultCards(): CardDef[] {
+  return JSON.parse(JSON.stringify(CARDS));
+}
+
+/** cards that enemies add to your deck; the editor keeps them */
+export const LOCKED_CARDS = new Set(CARDS.filter((c) => c.rarity === 'special').map((c) => c.id));
+
+/** problems that would make a card list unplayable (empty list = fine) */
+export function validateCards(cards: CardDef[]): string[] {
+  const errs: string[] = [];
+  const ids = new Set<string>();
+  for (const c of cards) {
+    if (!/^[a-z0-9_]{1,40}$/.test(c.id)) errs.push(`${c.name || c.id}: id는 영문 소문자·숫자·_만 씁니다`);
+    if (ids.has(c.id)) errs.push(`${c.name}: 같은 id가 두 번 있습니다 (${c.id})`);
+    ids.add(c.id);
+    if (!c.name.trim()) errs.push(`${c.id}: 이름이 비어 있습니다`);
+    if (c.type !== 'junk' && (c.cost < 0 || c.cost > 9)) errs.push(`${c.name}: 비용은 0~9입니다`);
+    if (c.type !== 'junk' && c.fx.length === 0) errs.push(`${c.name}: 효과가 하나도 없습니다`);
+    const needsTarget = [...c.fx, ...(c.up?.fx ?? [])].some((f) => f.k === 'dmg' || f.k === 'apply' || f.k === 'dmgPer' || f.k === 'dmgBlock' || f.k === 'double');
+    if (needsTarget && c.target === 'self') errs.push(`${c.name}: 피해·상태 걸기 효과가 있으면 대상이 '적 하나'나 '모든 적'이어야 합니다`);
+  }
+  const pool = cards.filter((c) => c.rarity === 'common' || c.rarity === 'uncommon' || c.rarity === 'rare');
+  for (const r of ['common', 'uncommon', 'rare'] as const) if (!pool.some((c) => c.rarity === r)) errs.push(`보상에 나올 ${r === 'common' ? '일반' : r === 'uncommon' ? '고급' : '희귀'} 카드가 하나도 없습니다`);
+  return errs;
+}
+
+export function defaultEnemies(): EnemyDef[] {
+  return JSON.parse(JSON.stringify(ENEMIES));
+}
+
+export function defaultEncounters(): EncounterDef[] {
+  return JSON.parse(JSON.stringify(ENCOUNTERS));
+}
+
+/** problems in an enemy/encounter list (empty list = fine) */
+export function validateEnemies(enemies: EnemyDef[], encounters: EncounterDef[]): string[] {
+  const errs: string[] = [];
+  const ids = new Set<string>();
+  for (const e of enemies) {
+    if (!/^[a-z0-9_]{1,40}$/.test(e.id)) errs.push(`${e.name || e.id}: id는 영문 소문자·숫자·_만 씁니다`);
+    if (ids.has(e.id)) errs.push(`${e.name}: 같은 id가 두 번 있습니다 (${e.id})`);
+    ids.add(e.id);
+    if (!e.name.trim()) errs.push(`${e.id}: 이름이 비어 있습니다`);
+    if (!(e.hp[0] >= 1 && e.hp[1] >= e.hp[0] && e.hp[1] <= 9999)) errs.push(`${e.name}: HP 범위가 올바르지 않습니다 (1 이상, 최소 ≤ 최대)`);
+    const moves = Object.keys(e.moves);
+    if (!moves.length) errs.push(`${e.name}: 행동이 하나도 없습니다`);
+    const aiMoves = (ai: EnemyDef['ai']) => (ai.kind === 'cycle' ? ai.seq : Object.keys(ai.w));
+    for (const m of [...aiMoves(e.ai), ...(e.phase2 ? aiMoves(e.phase2.ai) : []), ...(e.first ? [e.first] : [])])
+      if (!e.moves[m]) errs.push(`${e.name}: 없는 행동(${m})을 씁니다`);
+    if (e.ai.kind === 'cycle' && !e.ai.seq.length) errs.push(`${e.name}: 행동 순서가 비어 있습니다`);
+    if (e.ai.kind === 'weighted' && !Object.values(e.ai.w).some((w) => w > 0)) errs.push(`${e.name}: 행동 확률이 모두 0입니다`);
+  }
+  for (const enc of encounters) {
+    if (!enc.enemies.length) errs.push(`조우 ${enc.id}: 적이 없습니다`);
+    if (enc.enemies.length > 3) errs.push(`조우 ${enc.id}: 적은 3마리까지입니다`);
+    for (const id of enc.enemies) if (!ids.has(id)) errs.push(`조우 ${enc.id}: 없는 적(${id})이 들어 있습니다`);
+  }
+  for (const pool of ['easy', 'hard', 'elite', 'boss'] as const)
+    if (!encounters.some((x) => x.pool === pool)) errs.push(`${{ easy: '초반 전투', hard: '후반 전투', elite: '엘리트', boss: '보스' }[pool]} 조우가 하나도 없습니다`);
+  return errs;
+}
+
+export function buildContent(patch: Patch = [], set: CustomSet = {}): Content {
+  const list = (set.cards ?? CARDS).slice();
+  for (const c of CARDS) if (LOCKED_CARDS.has(c.id) && !list.some((x) => x.id === c.id)) list.push(c);
+  const enemyList = set.enemies ?? ENEMIES;
+  const encounters = set.encounters ?? ENCOUNTERS;
+  const raw = JSON.parse(JSON.stringify({ cards: index(list), enemies: index(enemyList), relics: index(RELICS), params: BASE_PARAMS, encounters }));
+  const player = set.player ?? PLAYER;
+  Object.assign(raw.params, {
+    startHp: player.hp,
+    energy: player.energy,
+    handSize: player.handSize,
+    startGold: player.gold,
+    startRelic: player.relic,
+    restHealPct: player.restHealPct,
+    playerName: player.name,
+    playerHue: player.hue,
+    starterDeck: player.deck.filter((d) => raw.cards[d.id]).flatMap((d) => Array.from({ length: d.n }, () => d.id)),
+  });
   for (const edit of patch) {
     let obj = raw as Record<string | number, unknown>;
     for (let i = 0; i < edit.path.length - 1; i++) {
@@ -219,7 +342,7 @@ export function buildContent(patch: Patch = []): Content {
     obj[last] = edit.value;
   }
   const cards = raw.cards as Record<string, CardDef>;
-  const cardIds = CARDS.map((c) => c.id);
+  const cardIds = list.map((c) => c.id);
   const rewardPool = { common: [] as string[], uncommon: [] as string[], rare: [] as string[] };
   for (const id of cardIds) {
     const r = cards[id].rarity;
@@ -229,10 +352,10 @@ export function buildContent(patch: Patch = []): Content {
     cards,
     enemies: raw.enemies,
     relics: raw.relics,
-    encounters: ENCOUNTERS,
+    encounters: raw.encounters,
     params: raw.params,
     cardIds,
-    enemyIds: ENEMIES.map((e) => e.id),
+    enemyIds: enemyList.map((e) => e.id),
     rewardPool,
   };
 }

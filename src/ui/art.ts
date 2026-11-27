@@ -77,6 +77,13 @@ const ICONS: Record<string, (c: string) => string> = {
   n_boss: (c) => F('M10 22 H54 L48 48 A6 6 0 0 1 42 54 H22 A6 6 0 0 1 16 48Z', c) + L('M10 22 H54 L48 48 A6 6 0 0 1 42 54 H22 A6 6 0 0 1 16 48Z M16 54 L12 60 M48 54 L52 60') + F('M22 22 C24 12 30 18 32 8 C34 18 40 12 42 22Z', '#ffb36b'),
 };
 
+/** icon names usable on cards and relics (map icons excluded) */
+export function iconNames() {
+  return Object.keys(ICONS).filter((k) => !k.startsWith('n_'));
+}
+
+export const ENEMY_BODIES = ['blob', 'wisp', 'flask', 'gear', 'crystal', 'moth', 'crab', 'snake', 'rat', 'owl', 'knight', 'crucible'] as const;
+
 export function icon(name: string, accent: string) {
   const fn = ICONS[name] ?? ICONS.flask;
   return S(fn(accent));
@@ -301,12 +308,12 @@ export function enemyArt(def: EnemyDef) {
   return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="enemy-svg"><defs>${grad(gid, h, s)}</defs>${shadow}${body}</svg>`;
 }
 
-export function playerArt() {
+export function playerArt(hue = 190) {
   return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="player-svg">
-    <defs><linearGradient id="cloak" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3f6f7a"/><stop offset="1" stop-color="#1b2f3a"/></linearGradient></defs>
+    <defs><linearGradient id="cloak" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="hsl(${hue} 32% 36%)"/><stop offset="1" stop-color="hsl(${hue} 36% 17%)"/></linearGradient></defs>
     <ellipse cx="100" cy="190" rx="58" ry="8" fill="#000" opacity="0.35"/>
     <path d="M52 188 C52 120 66 92 100 92 C134 92 148 120 148 188Z" fill="url(#cloak)" stroke="#0c1820" stroke-width="4"/>
-    <path d="M60 80 C60 36 140 36 140 80 L136 112 C120 124 80 124 64 112Z" fill="#2d5560" stroke="#0c1820" stroke-width="4"/>
+    <path d="M60 80 C60 36 140 36 140 80 L136 112 C120 124 80 124 64 112Z" fill="hsl(${hue} 32% 28%)" stroke="#0c1820" stroke-width="4"/>
     <ellipse cx="100" cy="88" rx="30" ry="28" fill="#f1c9a5"/>
     <rect x="70" y="74" width="60" height="18" rx="9" fill="#1d2b33"/>
     <circle cx="86" cy="83" r="10" fill="#7ee0ff" stroke="#c7a35a" stroke-width="4"/><circle cx="114" cy="83" r="10" fill="#7ee0ff" stroke="#c7a35a" stroke-width="4"/>

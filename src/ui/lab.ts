@@ -3,7 +3,7 @@ import { buildContent } from '../engine/content';
 import type { Patch } from '../engine/content';
 import { fieldsToPatch, suggestFields } from '../sim/suggest';
 import type { Field } from '../sim/suggest';
-import type { Content } from '../engine/types';
+import type { Content, CustomSet } from '../engine/types';
 import { SimPool } from '../sim/pool';
 import { summarize, TURN_BIN_W } from '../sim/sim';
 import type { Agg, Summary } from '../sim/sim';
@@ -32,6 +32,8 @@ export class LabUI {
   seedStart = 1;
   fields: Field[] = [];
   onPatch: ((patch: Patch) => void) | null = null;
+  /** content from the editor ({} = built-in) */
+  set: CustomSet = {};
   private raf = 0;
 
   constructor(public root: HTMLElement) {
@@ -89,6 +91,15 @@ export class LabUI {
     b.disabled = this.running;
   }
 
+  /** new content: old results no longer match, so they are cleared */
+  setContent(set: CustomSet) {
+    this.set = set;
+    this.before = null;
+    this.after = null;
+    this.fields = [];
+    this.draw();
+  }
+
   reset() {
     this.before = null;
     this.after = null;
@@ -116,11 +127,11 @@ export class LabUI {
   private runWith(patch: Patch, set: (r: Result) => void): Promise<Result> {
     this.running = true;
     this.updateButton();
-    const content = buildContent(patch);
+    const content = buildContent(patch, this.set);
     const pool = this.ensurePool();
     this.root.classList.add('running');
     return pool
-      .run({ patch, bot: this.bot, seedStart: this.seedStart, runs: this.runs }, (agg, wallMs) => {
+      .run({ patch, bot: this.bot, seedStart: this.seedStart, runs: this.runs, set: this.set }, (agg, wallMs) => {
         set({ patch, agg, sum: summarize(content, agg), wallMs, done: false });
         this.schedule();
       })
@@ -147,7 +158,7 @@ export class LabUI {
   // patch editing
 
   private makeFields(sum: Summary): Field[] {
-    return suggestFields(sum);
+    return suggestFields(sum, buildContent([], this.set));
   }
 
   private readPatch(): Patch {
@@ -155,7 +166,7 @@ export class LabUI {
     this.root.querySelectorAll<HTMLInputElement>('input[data-field]').forEach((inp) => {
       values[Number(inp.dataset.field)] = Number(inp.value);
     });
-    return fieldsToPatch(this.fields, values);
+    return fieldsToPatch(this.fields, values, buildContent([], this.set));
   }
 
   // ---------------------------------------------------------------------------
@@ -198,7 +209,7 @@ export class LabUI {
   private drawCharts() {
     const b = this.before;
     const a = this.after;
-    const content: Content = buildContent();
+    const content: Content = buildContent([], this.set);
     const floors = content.params.floors;
     const surv = (r: Result | null) => (r ? [...r.sum.survival, r.sum.winRate] : []);
     const series: Series[] = [];

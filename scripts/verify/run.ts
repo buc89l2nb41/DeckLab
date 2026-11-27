@@ -125,7 +125,7 @@ if (!skipBrowser) {
 // ---------------------------------------------------------------------------
 const cpu = os.cpus();
 const env = {
-  date: new Date().toISOString().slice(0, 10),
+  date: new Date().toLocaleDateString('sv-SE'), // local date, YYYY-MM-DD
   cpu: cpu[0].model.trim(),
   threads: cpu.length,
   ramGB: Math.round(os.totalmem() / 1024 ** 3),

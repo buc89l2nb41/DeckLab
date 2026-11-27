@@ -6,6 +6,10 @@ import { loadArtManifest } from './ui/art';
 import { ArtGen } from './ui/artgen';
 import { GameUI } from './ui/game';
 import { LabUI } from './ui/lab';
+import { EditorUI } from './ui/editor';
+import { decodeShare } from './ui/share';
+import type { CustomSet } from './engine/types';
+import type { Patch } from './engine/content';
 import { SimPool } from './sim/pool';
 import { summarize } from './sim/sim';
 import type { BotId } from './engine/bots';
@@ -17,9 +21,11 @@ app.innerHTML = `
     <div class="viewtabs">
       <button data-view="play">플레이</button>
       <button data-view="lab">플레이 + 밸런스 실험실</button>
+      <button data-view="edit">편집·공유</button>
     </div>
     <div class="appctl">
       <label>시드 <input id="seed" type="number" min="1" max="99999999"></label>
+      <button class="ghost dice" id="randseed" title="시드를 무작위로 바꾸고 새 판을 시작합니다">🎲</button>
       <button class="ghost" id="newrun">새 판</button>
       <span class="patchnote" id="patchnote"></span>
       <button class="ghost" id="artbtn">그림 생성</button>
@@ -28,6 +34,7 @@ app.innerHTML = `
   <main class="split">
     <section id="game" class="pane game"></section>
     <section id="lab" class="pane lab"></section>
+    <section id="editor" class="pane editor"></section>
   </main>`;
 
 const params = new URLSearchParams(location.search);
@@ -36,39 +43,75 @@ const initialSeed = Number(params.get('seed')) || 1 + Math.floor(Math.random() *
 seedInput.value = String(initialSeed);
 
 await loadArtManifest();
-let content = buildContent();
+const editor = new EditorUI(document.querySelector('#editor')!);
+let customSet: CustomSet = editor.current();
+let patch: Patch = [];
+let content = buildContent(patch, customSet);
 const game = new GameUI(document.querySelector('#game')!, content);
 const lab = new LabUI(document.querySelector('#lab')!);
-const art = new ArtGen(() => game.render());
+lab.set = customSet;
+const art = new ArtGen(() => game.render(), () => customSet);
+const note = () => {
+  const parts: string[] = [];
+  if (editor.isCustom()) parts.push('편집한 플레이어·카드·적 사용 중');
+  if (patch.length) parts.push('조정한 수치는 다음 새 판부터 적용됩니다');
+  document.querySelector('#patchnote')!.textContent = parts.join(' · ');
+};
+editor.onApply = (set) => {
+  customSet = set;
+  patch = [];
+  content = buildContent(patch, customSet);
+  lab.setContent(customSet);
+  note();
+};
 
 function newRun() {
   game.start(Number(seedInput.value) || 1, content);
 }
-game.onNewRun = () => {
+function randomSeed() {
   seedInput.value = String(1 + Math.floor(Math.random() * 99999));
   newRun();
-};
+}
+game.onNewRun = randomSeed;
 document.querySelector('#newrun')!.addEventListener('click', newRun);
+document.querySelector('#randseed')!.addEventListener('click', randomSeed);
 document.querySelector('#artbtn')!.addEventListener('click', () => art.open());
-lab.onPatch = (patch) => {
-  content = buildContent(patch);
-  document.querySelector('#patchnote')!.textContent = patch.length ? '조정한 수치는 다음 새 판부터 적용됩니다' : '';
+lab.onPatch = (p) => {
+  patch = p;
+  content = buildContent(patch, customSet);
+  note();
 };
+note();
 newRun();
 
 // views: the game alone, or the game next to the balance lab
-type View = 'play' | 'lab';
+type View = 'play' | 'lab' | 'edit';
 function setView(v: View) {
   app.dataset.view = v;
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
   const url = new URL(location.href);
   url.searchParams.set('view', v);
   history.replaceState(null, '', url);
-  game.render();
+  if (v === 'edit') editor.render();
+  else game.render();
   if (v === 'lab') requestAnimationFrame(() => lab.draw());
 }
 document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view as View)));
-setView(params.get('view') === 'lab' ? 'lab' : 'play');
+const startView = params.get('view');
+setView(startView === 'lab' || startView === 'edit' ? startView : 'play');
+
+// opened from a share link: show what it holds and let the user pick what to import
+if (location.hash.startsWith('#share=')) {
+  const code = location.hash.slice('#share='.length);
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const share = await decodeShare(code);
+    setView('edit');
+    editor.openImport(share);
+  } catch (err) {
+    alert(`공유 링크를 읽지 못했습니다: ${(err as Error).message}`);
+  }
+}
 
 // hooks for scripted recording and debugging
 function selectorsFor(a: Action): string[] {

@@ -3,6 +3,7 @@
 // picture descriptions and the game keeps using the shapes drawn in code.
 
 import { buildContent } from '../engine/content';
+import type { CustomSet } from '../engine/types';
 import { enemyArt, generatedArt, icon, setArt } from './art';
 
 interface Status {
@@ -24,7 +25,7 @@ export class ArtGen {
   busy = new Set<string>();
   errors: Record<string, string> = {};
 
-  constructor(private onChange: () => void) {
+  constructor(private onChange: () => void, private getSet: () => CustomSet = () => ({})) {
     this.el = document.createElement('div');
     this.el.className = 'modal artmodal hidden';
     document.body.appendChild(this.el);
@@ -32,7 +33,7 @@ export class ArtGen {
   }
 
   items(): Item[] {
-    const c = buildContent();
+    const c = buildContent([], this.getSet());
     return [
       ...c.enemyIds.map((id) => ({ id, kind: 'enemy' as const, name: c.enemies[id].name, art: c.enemies[id].art })),
       ...c.cardIds.map((id) => ({ id, kind: 'card' as const, name: c.cards[id].name, art: c.cards[id].art })),
@@ -60,7 +61,7 @@ export class ArtGen {
   private thumb(it: Item) {
     const gen = generatedArt(it.id);
     if (gen) return `<img src="${gen}" alt="">`;
-    const c = buildContent();
+    const c = buildContent([], this.getSet());
     if (it.kind === 'enemy') return enemyArt(c.enemies[it.id]);
     if (it.kind === 'card') return icon(c.cards[it.id].icon, '#6bc8ff');
     return icon(c.relics[it.id].icon, '#f2b84b');

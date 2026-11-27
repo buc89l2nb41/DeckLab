@@ -3,7 +3,7 @@ import type { BotId } from '../engine/bots';
 import { buildContent } from '../engine/content';
 import type { Patch } from '../engine/content';
 import { act, isOver, newRun } from '../engine/run';
-import type { Content, RunState } from '../engine/types';
+import type { Content, CustomSet, RunState } from '../engine/types';
 
 export const MAX_STEPS = 6000;
 export const TURN_BINS = 24; // histogram of total combat turns, bin width 4
@@ -105,8 +105,8 @@ export function addRun(agg: Agg, content: Content, run: RunState) {
   if (!win && run.killer) agg.kills[enemyIdx.get(run.killer)!]++;
 }
 
-export function simulate(patch: Patch, bot: BotId, seedStart: number, count: number, onProgress?: (agg: Agg) => void, every = 100): Agg {
-  const content = buildContent(patch);
+export function simulate(patch: Patch, bot: BotId, seedStart: number, count: number, onProgress?: (agg: Agg) => void, every = 100, set?: CustomSet): Agg {
+  const content = buildContent(patch, set);
   const agg = emptyAgg(content);
   const t0 = performance.now();
   for (let i = 0; i < count; i++) {

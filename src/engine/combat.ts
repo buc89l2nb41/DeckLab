@@ -3,6 +3,8 @@ import type { CardDef, CardInst, CombatState, Content, Effect, EnemyAi, EnemyDef
 
 export const MAX_TURNS = 60;
 export const HAND_LIMIT = 10;
+/** stops endless zero-cost loops from edited cards */
+export const CARDS_PER_TURN = 60;
 
 export function cardView(content: Content, inst: CardInst) {
   const def = content.cards[inst.id];
@@ -154,7 +156,7 @@ export function canPlay(content: Content, c: CombatState, handIdx: number) {
   const inst = c.hand[handIdx];
   if (!inst) return false;
   const v = cardView(content, inst);
-  return v.cost >= 0 && v.cost <= c.energy && c.over === null;
+  return v.cost >= 0 && v.cost <= c.energy && c.over === null && c.cardsThisTurn < CARDS_PER_TURN;
 }
 
 export function needsTarget(content: Content, inst: CardInst) {

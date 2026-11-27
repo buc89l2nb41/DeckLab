@@ -230,7 +230,7 @@ export function greedyBot(seed: number): Bot {
           const relic = s.items.findIndex((it) => it.kind === 'relic' && !it.sold && it.price <= run.gold);
           if (relic >= 0) return { t: 'buy', i: relic };
           if (!s.removeUsed && run.gold >= run.removeCost) {
-            const idx = run.deck.findIndex((d) => d.id === 'acid_shot' && !d.up);
+            const idx = run.deck.findIndex((d) => !d.up && content.cards[d.id].rarity === 'starter' && content.cards[d.id].type === 'attack');
             if (idx >= 0) return { t: 'remove', deck: idx };
           }
           let best = -1;

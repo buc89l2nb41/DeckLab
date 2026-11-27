@@ -126,7 +126,30 @@ export interface Params {
   startRelic: string;
   restHealPct: number;
   removeCost: number;
+  playerName: string;
+  playerHue: number;
   floors: number; // columns including boss
+}
+
+/** the playable character: stats and starting deck */
+export interface PlayerDef {
+  name: string;
+  hp: number;
+  energy: number;
+  handSize: number;
+  gold: number;
+  relic: string;
+  restHealPct: number;
+  hue: number; // cloak colour
+  deck: { id: string; n: number }[];
+}
+
+/** user-edited content from the editor; missing parts use the built-in lists */
+export interface CustomSet {
+  player?: PlayerDef;
+  cards?: CardDef[];
+  enemies?: EnemyDef[];
+  encounters?: EncounterDef[];
 }
 
 export interface Content {
