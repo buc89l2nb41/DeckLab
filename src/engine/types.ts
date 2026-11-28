@@ -43,6 +43,8 @@ export interface CardDef {
   up?: { cost?: number; fx?: Effect[]; exhaust?: boolean };
   /** optional effect picture/sprite played on the target when the card is played (UI only) */
   fxArt?: PoseArt;
+  /** how often it appears in rewards and shops compared with cards of the same rarity (default 1) */
+  weight?: number;
   icon: string;
   art: string; // picture description (Korean)
 }
@@ -134,6 +136,7 @@ export interface Params {
   removeCost: number;
   playerName: string;
   playerHue: number;
+  extraRelics: string[];
   floors: number; // columns including boss
 }
 
@@ -159,6 +162,8 @@ export interface PlayerDef {
   /** optional uploaded pictures or sprite sheets; the engine ignores them */
   images?: { idle?: PoseArt | string; attack?: PoseArt | string; hit?: PoseArt | string };
   deck: { id: string; n: number }[];
+  /** relics given at the start on top of `relic` (used by experiments) */
+  extraRelics?: string[];
 }
 
 /** user-edited content from the editor; missing parts use the built-in lists */

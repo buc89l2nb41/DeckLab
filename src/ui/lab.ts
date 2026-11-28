@@ -8,6 +8,7 @@ import { SimPool } from '../sim/pool';
 import { summarize, TURN_BIN_W } from '../sim/sim';
 import type { Agg, Summary } from '../sim/sim';
 import { barChart, C, histChart, lineChart } from './charts';
+import { ExperimentsUI } from './experiments';
 import type { BarRow, Series } from './charts';
 
 interface Result {
@@ -38,9 +39,14 @@ export class LabUI {
   /** content from the editor ({} = built-in) */
   set: CustomSet = {};
   private raf = 0;
+  exp: ExperimentsUI;
+  tab: 'basic' | 'goal' | 'tiers' | 'map' = 'basic';
 
   constructor(public root: HTMLElement) {
     root.innerHTML = this.skeleton();
+    root.dataset.tab = this.tab;
+    this.exp = new ExperimentsUI(root.querySelector('#xroot')!, this);
+    this.exp.render();
     root.addEventListener('click', (ev) => {
       const t = (ev.target as HTMLElement).closest('[data-lab]') as HTMLElement | null;
       if (!t) return;
@@ -48,6 +54,7 @@ export class LabUI {
       if (t.dataset.lab === 'rerun') this.runAfter();
       if (t.dataset.lab === 'reset') this.reset();
       if (t.dataset.lab === 'heat') this.onShowHeat?.();
+      if (t.dataset.lab?.startsWith('tab-')) this.setTab(t.dataset.lab.slice(4) as LabUI['tab']);
     });
     root.querySelector<HTMLSelectElement>('#lab-bot')!.addEventListener('change', (ev) => {
       this.bot = (ev.target as HTMLSelectElement).value as BotId;
@@ -62,13 +69,20 @@ export class LabUI {
 
   private skeleton() {
     return `<div class="labhead">
-        <div><h2>밸런스 실험실</h2><p>같은 규칙 엔진을 봇이 수천 판 돌려 숫자로 봅니다.</p></div>
+        <div><span class="eyebrow">Balance Lab</span><h2>밸런스 실험실</h2><p>같은 규칙 엔진을 봇이 수천 판 돌려 숫자로 봅니다.</p></div>
         <div class="labctl">
           <label>봇 <select id="lab-bot"><option value="greedy">탐욕 봇</option><option value="random">무작위 봇</option></select></label>
-          <label>판 수 <select id="lab-runs"><option value="1000">1,000</option><option value="10000" selected>10,000</option><option value="50000">50,000</option></select></label>
-          <div class="runrow"><button class="ghost" data-lab="heat" title="쓰러진 곳을 왼쪽 지도에 다시 표시합니다">지도로 보기</button><button class="primary big" id="lab-run" data-lab="run">▶ 시뮬레이션 10,000판</button></div>
+          <label class="basic-only">판 수 <select id="lab-runs"><option value="1000">1,000</option><option value="10000" selected>10,000</option><option value="50000">50,000</option></select></label>
+          <div class="runrow basic-only"><button class="ghost" data-lab="heat" title="쓰러진 곳을 왼쪽 지도에 다시 표시합니다">지도로 보기</button><button class="primary big" id="lab-run" data-lab="run">▶ 시뮬레이션 10,000판</button></div>
         </div>
       </div>
+      <div class="xtabs">
+        <button data-lab="tab-basic" class="on">기본 시뮬레이션<small>1만 판 · 전후 비교</small></button>
+        <button data-lab="tab-goal">목표 맞추기<small>수치 하나 자동 찾기</small></button>
+        <button data-lab="tab-tiers">티어표<small>카드·유물 순위</small></button>
+        <button data-lab="tab-map">등장×강도 지도<small>25가지 조합</small></button>
+      </div>
+      <div class="basicpane">
       <div class="tiles">
         <div class="tile"><span>진행</span><b id="t-prog">—</b><em id="t-prog2">시드 1부터</em></div>
         <div class="tile"><span>승률 (봇)</span><b id="t-win">—</b><em id="t-win2"></em></div>
@@ -81,10 +95,20 @@ export class LabUI {
         <div class="chart tall"><h4>카드: 덱에 있을 때 승률 차이 (%p)</h4><canvas id="c-cards"></canvas></div>
         <div class="chart tall"><h4>일반 적: 전투당 준 피해</h4><canvas id="c-enemies"></canvas></div>
       </div>
-      <div class="flags" id="flags"><p class="muted">시뮬레이션을 돌리면 너무 센 카드와 적을 여기에 표시합니다.</p></div>`;
+      <div class="flags" id="flags"><p class="muted">시뮬레이션을 돌리면 너무 센 카드와 적을 여기에 표시합니다.</p></div>
+      </div>
+      <div id="xroot"></div>`;
   }
 
-  private ensurePool() {
+  setTab(t: LabUI['tab']) {
+    this.tab = t;
+    this.root.dataset.tab = t;
+    this.root.querySelectorAll<HTMLElement>('[data-lab^="tab-"]').forEach((b) => b.classList.toggle('on', b.dataset.lab === `tab-${t}`));
+    if (t === 'basic') this.draw();
+    else this.exp.render();
+  }
+
+  ensurePool() {
     if (!this.pool) this.pool = new SimPool();
     return this.pool;
   }
@@ -98,6 +122,7 @@ export class LabUI {
   /** new content: old results no longer match, so they are cleared */
   setContent(set: CustomSet) {
     this.set = set;
+    this.exp?.render();
     this.before = null;
     this.after = null;
     this.fields = [];
@@ -113,7 +138,7 @@ export class LabUI {
   }
 
   async runBaseline() {
-    if (this.running) return;
+    if (this.running || this.exp.running) return;
     this.after = null;
     this.before = await this.runWith([], (r) => (this.before = r));
     this.fields = this.makeFields(this.before.sum);
@@ -121,7 +146,7 @@ export class LabUI {
   }
 
   async runAfter() {
-    if (this.running || !this.before) return;
+    if (this.running || this.exp.running || !this.before) return;
     const patch = this.readPatch();
     this.onPatch?.(patch);
     this.after = await this.runWith(patch, (r) => (this.after = r));

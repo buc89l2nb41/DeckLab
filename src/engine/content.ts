@@ -186,6 +186,7 @@ export const BASE_PARAMS: Params = {
   removeCost: 70,
   playerName: '견습 연금술사',
   playerHue: 190,
+  extraRelics: [],
   floors: 13,
 };
 
@@ -351,7 +352,10 @@ export function buildContent(patch: Patch = [], set: CustomSet = {}): Content {
     playerName: player.name,
     playerHue: player.hue,
     starterDeck: player.deck.filter((d) => raw.cards[d.id]).flatMap((d) => Array.from({ length: d.n }, () => d.id)),
+    extraRelics: (player.extraRelics ?? []).filter((id) => raw.relics[id]),
   });
+  // every card has a weight so patches can change it
+  for (const c of Object.values(raw.cards as Record<string, CardDef>)) if (c.weight === undefined) c.weight = 1;
   for (const edit of patch) {
     let obj = raw as Record<string | number, unknown>;
     for (let i = 0; i < edit.path.length - 1; i++) {

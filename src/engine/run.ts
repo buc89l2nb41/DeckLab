@@ -1,6 +1,6 @@
 import { canPlay, endTurn, playCard, startCombat } from './combat';
 import { generateMap } from './map';
-import { makeRng, pick, randInt, weighted } from './rng';
+import { makeRng, pick, pickWeighted, randInt, weighted } from './rng';
 import type { Action, CardInst, Content, EncounterDef, RunState } from './types';
 
 export function newRun(seed: number, content: Content, opts: { log?: boolean } = {}): RunState {
@@ -39,6 +39,7 @@ export function newRun(seed: number, content: Content, opts: { log?: boolean } =
     log: opts.log ? [] : null,
   };
   if (p.startRelic) gainRelic(run, p.startRelic);
+  for (const id of p.extraRelics) if (run.content.relics[id] && !run.relics.includes(id)) gainRelic(run, id);
   return run;
 }
 
@@ -91,7 +92,7 @@ function rollCards(run: RunState, n: number, elite: boolean) {
   let guard = 0;
   while (out.length < n && guard++ < 100) {
     const rarity = weighted(run.rngReward, elite ? { common: 40, uncommon: 45, rare: 15 } : { common: 62, uncommon: 32, rare: 6 });
-    const id = pick(run.rngReward, pool[rarity]);
+    const id = pickWeighted(run.rngReward, pool[rarity], (c) => run.content.cards[c].weight ?? 1);
     if (!out.includes(id)) out.push(id);
   }
   return out;
@@ -124,9 +125,10 @@ function enterNode(run: RunState, nodeId: number) {
       const pool = run.content.rewardPool;
       const used = new Set<string>();
       const add = (rarity: 'common' | 'uncommon' | 'rare', lo: number, hi: number) => {
-        let id = pick(run.rngMisc, pool[rarity]);
+        const w = (c: string) => run.content.cards[c].weight ?? 1;
+        let id = pickWeighted(run.rngMisc, pool[rarity], w);
         let guard = 0;
-        while (used.has(id) && guard++ < 20) id = pick(run.rngMisc, pool[rarity]);
+        while (used.has(id) && guard++ < 20) id = pickWeighted(run.rngMisc, pool[rarity], w);
         used.add(id);
         items.push({ kind: 'card', id, price: randInt(run.rngMisc, lo, hi), sold: false });
       };

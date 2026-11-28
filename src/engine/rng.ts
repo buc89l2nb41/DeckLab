@@ -59,6 +59,19 @@ export function pick<T>(r: Rng, items: readonly T[]): T {
   return items[Math.floor(rand(r) * items.length)];
 }
 
+/** like pick, but by weight (equal weights give exactly the same choice as pick) */
+export function pickWeighted<T>(r: Rng, items: readonly T[], w: (t: T) => number): T {
+  let total = 0;
+  for (const t of items) total += Math.max(0, w(t));
+  if (total <= 0) return pick(r, items);
+  let x = rand(r) * total;
+  for (const t of items) {
+    x -= Math.max(0, w(t));
+    if (x < 0) return t;
+  }
+  return items[items.length - 1];
+}
+
 export function shuffle<T>(r: Rng, items: T[]) {
   for (let i = items.length - 1; i > 0; i--) {
     const j = Math.floor(rand(r) * (i + 1));

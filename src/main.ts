@@ -1,3 +1,4 @@
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './style.css';
 import { greedyBot } from './engine/bots';
 import { buildContent } from './engine/content';

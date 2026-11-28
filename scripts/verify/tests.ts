@@ -2,6 +2,7 @@
 import { attackDamage, endTurn, playCard, startCombat } from '../../src/engine/combat';
 import { buildContent, defaultCards, defaultEncounters, defaultEnemies, defaultPlayer, validateCards, validateEnemies, validatePlayer } from '../../src/engine/content';
 import { act, newRun } from '../../src/engine/run';
+import { makeRng, pick, pickWeighted } from '../../src/engine/rng';
 import type { CombatState, RunState } from '../../src/engine/types';
 import { emptyAgg, mergeAgg, playRun, simulate } from '../../src/sim/sim';
 
@@ -300,6 +301,23 @@ export function runTests() {
     loop.push({ id: 'c_loop', name: '무한', cost: 0, type: 'skill', rarity: 'common', target: 'self', fx: [{ k: 'draw', n: 1 }], icon: 'loop', art: '' });
     const r = playRun(buildContent([], { cards: loop, player: { ...defaultPlayer(), deck: [{ id: 'c_loop', n: 10 }, { id: 'acid_shot', n: 5 }] } }), 3, 'greedy');
     check('0비용 카드만 계속 내는 덱도 한 판이 끝남 (턴당 60장 제한)', r.phase === 'won' || r.phase === 'lost', r.phase);
+  }
+
+  // -------------------------------------------------------------------------
+  group = '실험용 설정';
+  {
+    const r1 = makeRng(5, 't');
+    const r2 = makeRng(5, 't');
+    const items = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    let same = 0;
+    for (let i = 0; i < 2000; i++) if (pick(r1, items) === pickWeighted(r2, items, () => 1)) same++;
+    eq('무게가 모두 같으면 무게 뽑기 = 그냥 뽑기 (기존 결과 유지)', same, 2000);
+    const zero = buildContent([{ path: ['cards', 'concentrate', 'weight'], value: 0 }]);
+    let offered = 0;
+    for (let sd = 1; sd <= 200; sd++) offered += playRun(zero, sd, 'greedy').offered.filter((id) => id === 'concentrate').length;
+    eq('등장 무게 0인 카드는 보상에 나오지 않음 (200판)', offered, 0);
+    const withRelic = buildContent([], { player: { ...defaultPlayer(), extraRelics: ['cork', 'tongs'] } });
+    eq('실험용 추가 유물은 시작할 때 생김', newRun(1, withRelic).relics, ['notebook', 'cork', 'tongs']);
   }
   return results;
 }

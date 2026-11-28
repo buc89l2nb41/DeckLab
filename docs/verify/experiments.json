@@ -1,0 +1,367 @@
+{
+  "goal": {
+    "knob": "e.crucible.hp",
+    "target": 35,
+    "perTry": 2000,
+    "best": {
+      "x": 151,
+      "y": 35.199999999999996,
+      "ci": 2.09314786099788,
+      "runs": 2000,
+      "done": true
+    },
+    "probes": [
+      {
+        "x": 68,
+        "y": 69.2,
+        "ci": 2.02
+      },
+      {
+        "x": 340,
+        "y": 1.1,
+        "ci": 0.46
+      },
+      {
+        "x": 204,
+        "y": 14.3,
+        "ci": 1.53
+      },
+      {
+        "x": 136,
+        "y": 44.25,
+        "ci": 2.18
+      },
+      {
+        "x": 170,
+        "y": 26.45,
+        "ci": 1.93
+      },
+      {
+        "x": 153,
+        "y": 34.2,
+        "ci": 2.08
+      },
+      {
+        "x": 145,
+        "y": 38.3,
+        "ci": 2.13
+      },
+      {
+        "x": 149,
+        "y": 36.65,
+        "ci": 2.11
+      },
+      {
+        "x": 151,
+        "y": 35.2,
+        "ci": 2.09
+      },
+      {
+        "x": 152,
+        "y": 34.75,
+        "ci": 2.09
+      }
+    ],
+    "seconds": 5.0
+  },
+  "tiers": {
+    "runs": 1000,
+    "base": {
+      "win": 0.284,
+      "n": 1000
+    },
+    "items": [
+      {
+        "id": "mirror_flask",
+        "name": "거울 플라스크",
+        "delta": 18.5,
+        "ci": 4.17
+      },
+      {
+        "id": "elixir",
+        "name": "생명의 영약",
+        "delta": 16.2,
+        "ci": 4.16
+      },
+      {
+        "id": "mirror_shard",
+        "name": "반사 유리",
+        "delta": 12.9,
+        "ci": 4.14
+      },
+      {
+        "id": "siphon",
+        "name": "흡입관",
+        "delta": 7.5,
+        "ci": 4.08
+      },
+      {
+        "id": "concentrate",
+        "name": "농축",
+        "delta": 5.6,
+        "ci": 4.05
+      },
+      {
+        "id": "quick_mix",
+        "name": "급속 배합",
+        "delta": 5.3,
+        "ci": 4.05
+      },
+      {
+        "id": "alembic_guard",
+        "name": "증류관 방벽",
+        "delta": 4.5,
+        "ci": 4.04
+      },
+      {
+        "id": "loop_still",
+        "name": "순환 증류",
+        "delta": 3.8,
+        "ci": 4.02
+      },
+      {
+        "id": "crystal_form",
+        "name": "결정화",
+        "delta": 1.8,
+        "ci": 3.99
+      },
+      {
+        "id": "meltdown",
+        "name": "노심 융해",
+        "delta": 1.8,
+        "ci": 3.99
+      },
+      {
+        "id": "salt_wall",
+        "name": "소금 벽",
+        "delta": 1.4,
+        "ci": 3.98
+      },
+      {
+        "id": "spark_chain",
+        "name": "불꽃 사슬",
+        "delta": 0.1,
+        "ci": 3.95
+      },
+      {
+        "id": "foam_shield",
+        "name": "거품 방패",
+        "delta": -0.9,
+        "ci": 3.93
+      },
+      {
+        "id": "heavy_flask",
+        "name": "무거운 플라스크",
+        "delta": -1.4,
+        "ci": 3.92
+      },
+      {
+        "id": "chain_reaction",
+        "name": "연쇄 반응",
+        "delta": -2.3,
+        "ci": 3.9
+      },
+      {
+        "id": "distill",
+        "name": "증류",
+        "delta": -2.9,
+        "ci": 3.89
+      },
+      {
+        "id": "double_drip",
+        "name": "이중 적하",
+        "delta": -3.3,
+        "ci": 3.88
+      },
+      {
+        "id": "pipette",
+        "name": "피펫 찌르기",
+        "delta": -4.7,
+        "ci": 3.84
+      },
+      {
+        "id": "shatter",
+        "name": "산산조각",
+        "delta": -4.9,
+        "ci": 3.84
+      },
+      {
+        "id": "boil_over",
+        "name": "끓어 넘침",
+        "delta": -6.3,
+        "ci": 3.8
+      },
+      {
+        "id": "overclock",
+        "name": "과부하",
+        "delta": -6.3,
+        "ci": 3.8
+      },
+      {
+        "id": "flash_burn",
+        "name": "섬광 연소",
+        "delta": -6.6,
+        "ci": 3.79
+      },
+      {
+        "id": "volatile",
+        "name": "휘발 폭발",
+        "delta": -7.4,
+        "ci": 3.77
+      },
+      {
+        "id": "corrode_mist",
+        "name": "부식 안개",
+        "delta": -8.4,
+        "ci": 3.74
+      },
+      {
+        "id": "crack_hammer",
+        "name": "균열 망치",
+        "delta": -8.6,
+        "ci": 3.73
+      },
+      {
+        "id": "philosopher",
+        "name": "현자의 증기",
+        "delta": -10,
+        "ci": 3.69
+      },
+      {
+        "id": "catalyst_core",
+        "name": "촉매 핵",
+        "delta": -11.7,
+        "ci": 3.63
+      },
+      {
+        "id": "titrate",
+        "name": "적정",
+        "delta": -13.1,
+        "ci": 3.58
+      }
+    ],
+    "seconds": 5.2
+  },
+  "map": {
+    "card": "concentrate",
+    "runs": 1000,
+    "weights": [
+      0.25,
+      0.5,
+      1,
+      2,
+      4
+    ],
+    "strengths": [
+      0.6,
+      0.8,
+      1,
+      1.25,
+      1.5
+    ],
+    "cells": [
+      {
+        "win": 21.3,
+        "delta": -1.1
+      },
+      {
+        "win": 20.2,
+        "delta": 2.9
+      },
+      {
+        "win": 21.2,
+        "delta": -0.6
+      },
+      {
+        "win": 20.7,
+        "delta": 1.6
+      },
+      {
+        "win": 20.9,
+        "delta": 1.2
+      },
+      {
+        "win": 23.1,
+        "delta": 10.2
+      },
+      {
+        "win": 24.2,
+        "delta": 17.4
+      },
+      {
+        "win": 26.5,
+        "delta": 13.9
+      },
+      {
+        "win": 29.8,
+        "delta": 16.2
+      },
+      {
+        "win": 33.3,
+        "delta": 17.4
+      },
+      {
+        "win": 23.6,
+        "delta": 13.1
+      },
+      {
+        "win": 24.3,
+        "delta": 17.7
+      },
+      {
+        "win": 28.4,
+        "delta": 17.6
+      },
+      {
+        "win": 31,
+        "delta": 17.9
+      },
+      {
+        "win": 33.5,
+        "delta": 17.6
+      },
+      {
+        "win": 25,
+        "delta": 21.5
+      },
+      {
+        "win": 27.9,
+        "delta": 29.5
+      },
+      {
+        "win": 34.9,
+        "delta": 30.4
+      },
+      {
+        "win": 42.1,
+        "delta": 33
+      },
+      {
+        "win": 50.4,
+        "delta": 36.6
+      },
+      {
+        "win": 25.6,
+        "delta": 25
+      },
+      {
+        "win": 29.6,
+        "delta": 35
+      },
+      {
+        "win": 37.4,
+        "delta": 35.4
+      },
+      {
+        "win": 44.8,
+        "delta": 36.7
+      },
+      {
+        "win": 54.1,
+        "delta": 40.8
+      }
+    ],
+    "seconds": 5.1
+  },
+  "chrome": "158.0.8127.37"
+}
