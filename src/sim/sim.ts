@@ -29,8 +29,13 @@ export interface Agg {
   fights: number[];
   dmg: number[];
   kills: number[];
+  /** per floor and node type (index floor * NODE_TYPES.length + type): runs that entered / died there */
+  nodeEnter: number[];
+  nodeDeath: number[];
   ms: number;
 }
+
+export const NODE_TYPES = ['fight', 'elite', 'rest', 'shop', 'treasure', 'boss'] as const;
 
 export function emptyAgg(content: Content): Agg {
   const nc = content.cardIds.length;
@@ -39,7 +44,7 @@ export function emptyAgg(content: Content): Agg {
   const z = (n: number) => new Array(n).fill(0);
   return {
     runs: 0, wins: 0, floors: f, reach: z(f), deaths: z(f), turnHist: z(TURN_BINS), turnSum: 0, turnSumWin: 0, floorSum: 0, hpLeftWinSum: 0,
-    offered: z(nc), picked: z(nc), inDeck: z(nc), inDeckWins: z(nc), fights: z(ne), dmg: z(ne), kills: z(ne), ms: 0,
+    offered: z(nc), picked: z(nc), inDeck: z(nc), inDeckWins: z(nc), fights: z(ne), dmg: z(ne), kills: z(ne), nodeEnter: z(f * NODE_TYPES.length), nodeDeath: z(f * NODE_TYPES.length), ms: 0,
   };
 }
 
@@ -51,7 +56,7 @@ export function mergeAgg(into: Agg, a: Agg) {
   into.floorSum += a.floorSum;
   into.hpLeftWinSum += a.hpLeftWinSum;
   into.ms += a.ms;
-  const keys = ['reach', 'deaths', 'turnHist', 'offered', 'picked', 'inDeck', 'inDeckWins', 'fights', 'dmg', 'kills'] as const;
+  const keys = ['reach', 'deaths', 'turnHist', 'offered', 'picked', 'inDeck', 'inDeckWins', 'fights', 'dmg', 'kills', 'nodeEnter', 'nodeDeath'] as const;
   for (const k of keys) for (let i = 0; i < a[k].length; i++) into[k][i] += a[k][i];
 }
 
@@ -80,6 +85,15 @@ export function addRun(agg: Agg, content: Content, run: RunState) {
   const last = Math.max(0, run.floor);
   for (let f = 0; f <= last && f < agg.floors; f++) agg.reach[f]++;
   if (!win) agg.deaths[last]++;
+  const nt = NODE_TYPES.length;
+  for (const id of run.path) {
+    const n = run.map.nodes[id];
+    agg.nodeEnter[n.col * nt + NODE_TYPES.indexOf(n.type)]++;
+  }
+  if (!win && run.path.length) {
+    const n = run.map.nodes[run.path[run.path.length - 1]];
+    agg.nodeDeath[n.col * nt + NODE_TYPES.indexOf(n.type)]++;
+  }
   agg.turnHist[Math.min(TURN_BINS - 1, Math.floor(run.turns / TURN_BIN_W))]++;
   agg.turnSum += run.turns;
   if (win) {

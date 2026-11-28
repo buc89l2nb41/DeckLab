@@ -1,8 +1,9 @@
 """
 Records the real app (headless Chrome, 1920x1080) with the DevTools screencast, so only the
 page is captured, never the desktop:
-play the first fight of a seed -> run 10,000 simulated runs -> apply the suggested numbers
--> rerun the same seeds -> before/after charts -> back to the game.
+play the first fight of a seed -> run 10,000 simulated runs (the map on the left turns into
+a heat map of where runs died) -> apply the suggested numbers -> rerun the same seeds ->
+before/after charts and heat map -> back to the game.
 
 Input is automated: Playwright sends real mouse events (CDP) to the elements the greedy bot
 would choose (window.__dl.nextSelectors()). A small ring marks each click.
@@ -172,6 +173,8 @@ def main():
             r.mark("rerun_done", **sim2)
             page.mouse.move(1490, 640, steps=14)
             r.wait(6.5)  # before/after on screen
+            if page.locator('[data-heat="close"]').is_visible():
+                r.click('[data-heat="close"]', 0.4)  # back from the heat map to the fight
 
             # --- back to the game for a few more moves
             r.mark("back_to_game")

@@ -32,6 +32,9 @@ export class LabUI {
   seedStart = 1;
   fields: Field[] = [];
   onPatch: ((patch: Patch) => void) | null = null;
+  /** every redraw: raw numbers for the map heat view */
+  onResults: ((before: Agg | null, after: Agg | null, running: boolean) => void) | null = null;
+  onShowHeat: (() => void) | null = null;
   /** content from the editor ({} = built-in) */
   set: CustomSet = {};
   private raf = 0;
@@ -44,6 +47,7 @@ export class LabUI {
       if (t.dataset.lab === 'run') this.runBaseline();
       if (t.dataset.lab === 'rerun') this.runAfter();
       if (t.dataset.lab === 'reset') this.reset();
+      if (t.dataset.lab === 'heat') this.onShowHeat?.();
     });
     root.querySelector<HTMLSelectElement>('#lab-bot')!.addEventListener('change', (ev) => {
       this.bot = (ev.target as HTMLSelectElement).value as BotId;
@@ -62,7 +66,7 @@ export class LabUI {
         <div class="labctl">
           <label>봇 <select id="lab-bot"><option value="greedy">탐욕 봇</option><option value="random">무작위 봇</option></select></label>
           <label>판 수 <select id="lab-runs"><option value="1000">1,000</option><option value="10000" selected>10,000</option><option value="50000">50,000</option></select></label>
-          <button class="primary big" id="lab-run" data-lab="run">▶ 시뮬레이션 10,000판</button>
+          <div class="runrow"><button class="ghost" data-lab="heat" title="쓰러진 곳을 왼쪽 지도에 다시 표시합니다">지도로 보기</button><button class="primary big" id="lab-run" data-lab="run">▶ 시뮬레이션 10,000판</button></div>
         </div>
       </div>
       <div class="tiles">
@@ -130,6 +134,7 @@ export class LabUI {
     const content = buildContent(patch, this.set);
     const pool = this.ensurePool();
     this.root.classList.add('running');
+    this.onResults?.(this.before?.agg ?? null, this.after?.agg ?? null, true); // open the map view right away
     return pool
       .run({ patch, bot: this.bot, seedStart: this.seedStart, runs: this.runs, set: this.set }, (agg, wallMs) => {
         set({ patch, agg, sum: summarize(content, agg), wallMs, done: false });
@@ -204,6 +209,7 @@ export class LabUI {
     }
     this.drawCharts();
     this.drawFlags();
+    this.onResults?.(b?.agg ?? null, a?.agg ?? null, this.running);
   }
 
   private drawCharts() {

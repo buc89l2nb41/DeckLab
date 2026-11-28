@@ -6,6 +6,7 @@ import { loadArtManifest } from './ui/art';
 import { ArtGen } from './ui/artgen';
 import { GameUI } from './ui/game';
 import { LabUI } from './ui/lab';
+import { HeatView } from './ui/heat';
 import { EditorUI } from './ui/editor';
 import { decodeShare } from './ui/share';
 import type { CustomSet } from './engine/types';
@@ -56,6 +57,19 @@ const art = new ArtGen(() => {
   if (app.dataset.view === 'edit') editor.render();
 }, () => (editor.isCustom() ? customSet : editor.set));
 editor.onGenerateArt = (it) => void art.request(it);
+const heat = new HeatView(document.querySelector('.split')!, document.querySelector('#game')!);
+window.addEventListener('resize', () => {
+  if (heat.visible) heat.el.style.width = `${document.querySelector('#game')!.getBoundingClientRect().width}px`;
+});
+lab.onResults = (before, after, running) => {
+  // the map view opens by itself when a simulation starts in the play + lab view
+  if (running && !heat.visible && app.dataset.view === 'lab') heat.show(game.run.map);
+  heat.update(before, after, running);
+};
+lab.onShowHeat = () => {
+  heat.show(game.run.map);
+  heat.update(lab.before?.agg ?? null, lab.after?.agg ?? null, lab.running);
+};
 editor.isArtBusy = (id) => art.isBusy(id);
 const note = () => {
   const parts: string[] = [];
@@ -155,6 +169,7 @@ Object.assign(window, {
   __dl: {
     game,
     lab,
+    heat,
     get phase() {
       return game.run.phase;
     },

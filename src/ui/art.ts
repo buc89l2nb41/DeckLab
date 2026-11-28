@@ -310,6 +310,58 @@ export function enemyArt(def: EnemyDef) {
 
 export type Pose = 'idle' | 'attack' | 'hit';
 
+/** energy as liquid in a round flask, with moving waves */
+export function energyOrb(energy: number, max: number) {
+  const level = Math.max(0, Math.min(1, energy / Math.max(1, max)));
+  const y = 92 - level * 84;
+  const wave = (dy: number) => `M0 ${y + dy} q12.5 -6 25 0 t25 0 t25 0 t25 0 t25 0 t25 0 t25 0 t25 0 V110 H0Z`;
+  return `<div class="energy" title="에너지 ${energy}/${max}">
+    <svg viewBox="0 0 100 100" class="orb"><defs><clipPath id="orbclip"><circle cx="50" cy="50" r="45"/></clipPath>
+      <radialGradient id="orbglass" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ffffff" stop-opacity="0.35"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.04"/><stop offset="1" stop-color="#000" stop-opacity="0.3"/></radialGradient></defs>
+      <circle cx="50" cy="50" r="45" fill="#082128"/>
+      <g clip-path="url(#orbclip)"><path class="wv w2" d="${wave(3)}" fill="#1f9aa8"/><path class="wv w1" d="${wave(0)}" fill="#5fe6f5"/>
+        <circle class="bub b1" cx="34" cy="88" r="3" fill="#c6fbff"/><circle class="bub b2" cx="62" cy="92" r="2.2" fill="#c6fbff"/></g>
+      <circle cx="50" cy="50" r="45" fill="url(#orbglass)" stroke="#bff6ff" stroke-width="4"/>
+    </svg><b>${energy}</b><span>/${max}</span></div>`;
+}
+
+/** the lab behind the fight: window light, shelves of glowing flasks, pipes; redder near the boss */
+export function labScene(turn: number, floor: number, floors: number) {
+  const depth = Math.max(0, floor) / Math.max(1, floors - 1);
+  const hue = 190 - depth * 170;
+  const flasks: string[] = [];
+  let s = 7;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (const [sy, count] of [[150, 9], [250, 8]] as const) {
+    for (let i = 0; i < count; i++) {
+      const x = 60 + i * 120 + rnd() * 40;
+      const h = 30 + rnd() * 34;
+      const fh = (hue + rnd() * 120 - 60 + 360) % 360;
+      const glow = rnd() > 0.55;
+      flasks.push(`<g opacity="${glow ? 0.95 : 0.55}"><path d="M${x - 7} ${sy - h} h14 v${h * 0.35} l${10 + h * 0.15} ${h * 0.55} a6 6 0 0 1 -5 ${h * 0.1} h${-38 - h * 0.3} a6 6 0 0 1 -5 ${-h * 0.1} l${10 + h * 0.15} ${-h * 0.55}z" fill="hsl(${fh} 70% ${glow ? 55 : 30}%)" ${glow ? `filter="url(#sglow)"` : ''}/><rect x="${x - 9}" y="${sy - h - 5}" width="18" height="6" rx="2" fill="#2a3a40"/></g>`);
+    }
+  }
+  const bubbles = Array.from({ length: 14 }, (_, i) => `<span style="left:${(i * 73) % 100}%;animation-delay:${(i * 0.73) % 6}s;animation-duration:${6 + (i % 5)}s;width:${4 + (i % 4) * 3}px;height:${4 + (i % 4) * 3}px"></span>`).join('');
+  return `<svg viewBox="0 0 1200 520" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="swall" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="hsl(${hue} 40% 9%)"/><stop offset="1" stop-color="hsl(${hue} 35% 5%)"/></linearGradient>
+        <linearGradient id="sbeam" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="hsl(${hue + 20} 90% 80%)" stop-opacity="0.16"/><stop offset="1" stop-color="hsl(${hue + 20} 90% 80%)" stop-opacity="0"/></linearGradient>
+        <filter id="sglow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <rect width="1200" height="520" fill="url(#swall)"/>
+      <path d="M520 0 h160 v120 a80 80 0 0 1 -160 0z" fill="hsl(${hue + 20} 50% 18%)" opacity="0.9"/>
+      <path d="M535 10 h130 v110 a65 65 0 0 1 -130 0z" fill="hsl(${hue + 20} 70% 45%)" opacity="0.25"/>
+      <path d="M520 60 L380 520 H900 L680 60z" fill="url(#sbeam)"/>
+      <path d="M0 40 H1200 M0 70 H1200" stroke="hsl(${hue} 30% 16%)" stroke-width="10"/>
+      <path d="M90 40 V0 M1110 40 V0 M300 70 C300 110 340 110 340 150" stroke="hsl(${hue} 25% 22%)" stroke-width="8" fill="none"/>
+      <rect x="20" y="150" width="1160" height="10" fill="hsl(${hue} 25% 16%)"/>
+      <rect x="20" y="250" width="1160" height="10" fill="hsl(${hue} 25% 16%)"/>
+      ${flasks.join('')}
+      <rect x="0" y="380" width="1200" height="140" fill="hsl(${hue} 30% 6%)"/>
+      <path d="M0 380 H1200" stroke="hsl(${hue} 40% 24%)" stroke-width="3"/>
+    </svg><div class="bubbles">${bubbles}</div><div class="turnmark" data-turn="${turn}"></div>`;
+}
+
 export type FxKind = 'slash' | 'block' | 'heal' | 'buff' | 'debuff' | 'curse';
 
 /** built-in effect drawings, used when no effect picture was uploaded */

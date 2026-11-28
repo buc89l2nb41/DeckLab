@@ -26,7 +26,7 @@ def main():
                     str(video)], check=True, cwd=REC)
     shots = {
         "01-play.png": (log["combat"]["t"] + log["combat_end"]["t"]) / 2,
-        "02-sim-running.png": log["sim_click"]["t"] + 1.2,
+        "02-sim-running.png": log["sim_click"]["t"] + (log["sim_done"]["t"] - log["sim_click"]["t"]) * 0.7,
         "03-flags.png": log["sim_done"]["t"] + 3.0,
         "04-before-after.png": log["rerun_done"]["t"] + 5.0,
     }

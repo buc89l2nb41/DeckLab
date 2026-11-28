@@ -1,7 +1,7 @@
 import { cardView, intentDamage, maxEnergy, needsTarget } from '../engine/combat';
 import { act, newRun, reachableNodes, restCanHeal, upgradable } from '../engine/run';
 import type { Action, CardInst, CombatEvent, CombatState, Content, EnemyDef, PlayerDef, PoseArt, RunState, StatusId } from '../engine/types';
-import { cardFxKind, effectSvg, enemyArt, fxOnTarget, generatedArt, icon, moveFxKind, NODE_COLOR, NODE_ICON, NODE_NAME, playerArt, poseArt, spriteHtml } from './art';
+import { cardFxKind, effectSvg, energyOrb, labScene, enemyArt, fxOnTarget, generatedArt, icon, moveFxKind, NODE_COLOR, NODE_ICON, NODE_NAME, playerArt, poseArt, spriteHtml } from './art';
 import type { FxKind } from './art';
 import type { Pose } from './art';
 import { cardText, INTENT_NAME, RARITY_NAME, STATUS_HELP, STATUS_NAME, TYPE_NAME } from './text';
@@ -12,13 +12,13 @@ function esc(s: string) {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 }
 
-export function cardHtml(content: Content, inst: CardInst, opts: { idx?: number; cls?: string; playable?: boolean; price?: number; keyHint?: string } = {}) {
+export function cardHtml(content: Content, inst: CardInst, opts: { idx?: number; cls?: string; playable?: boolean; price?: number; keyHint?: string; style?: string } = {}) {
   const v = cardView(content, inst);
   const d = v.def;
   const color = TYPE_COLOR[d.type];
   const gen = generatedArt(d.id);
   const art = gen ? `<img src="${gen}" alt="">` : icon(d.icon, color);
-  return `<div class="card ${d.type} r-${d.rarity} ${opts.cls ?? ''} ${opts.playable === false ? 'unplayable' : ''}" ${opts.idx !== undefined ? `data-card="${opts.idx}"` : ''} title="${esc(d.art)}" style="--tc:${color}">
+  return `<div class="card ${d.type} r-${d.rarity} ${opts.cls ?? ''} ${opts.playable === false ? 'unplayable' : ''}" ${opts.idx !== undefined ? `data-card="${opts.idx}"` : ''} title="${esc(d.art)}" style="--tc:${color};${opts.style ?? ''}">
     <div class="cost">${v.cost < 0 ? '–' : v.cost}</div>
     <div class="cname">${d.name}${inst.up ? '<span class="plus">+</span>' : ''}</div>
     <div class="cart">${art}</div>
@@ -45,6 +45,8 @@ const INTENT_SVG: Record<string, string> = {
 };
 
 export class GameUI {
+  /** ms after ending the turn before the first enemy acts (the banner shows first) */
+  static ENEMY_START = 520;
   run!: RunState;
   selected: number | null = null;
   path: number[] = [];
@@ -58,11 +60,23 @@ export class GameUI {
   pose: Pose = 'idle';
   private poseTimer = 0;
   enemyPoses: Record<number, Pose> = {};
+  /** HP bar widths last shown, for the draining trail */
+  private hpPrev: Record<string, number> = {};
   private enemyTimers: Record<number, number> = {};
   private frozenTimer = 0;
 
   constructor(public root: HTMLElement, public content: Content) {
     root.addEventListener('click', (ev) => this.onClick(ev));
+    root.addEventListener('mousemove', (ev) => {
+      const card = (ev.target as HTMLElement).closest<HTMLElement>('.hand .card, .choice .card');
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      const x = (ev.clientX - r.left) / r.width - 0.5;
+      const y = (ev.clientY - r.top) / r.height - 0.5;
+      card.style.setProperty('--ry', `${(x * 18).toFixed(1)}deg`);
+      card.style.setProperty('--rx', `${(-y * 14).toFixed(1)}deg`);
+      card.style.setProperty('--mx', `${((x + 0.5) * 100).toFixed(0)}%`);
+    });
     window.addEventListener('keydown', (ev) => this.onKey(ev));
   }
 
@@ -81,12 +95,15 @@ export class GameUI {
     const before = this.snapshot();
     const prevCombat = run.combat;
     const evStart = prevCombat?.events?.length ?? 0;
+    const cardEl = a.t === 'play' ? this.root.querySelector<HTMLElement>(`[data-card="${a.hand}"]`) : null;
+    const ghost = cardEl ? { rect: cardEl.getBoundingClientRect(), html: cardEl.outerHTML } : null;
     const ok = act(run, a);
     if (!ok) return false;
     const events = prevCombat?.events?.slice(evStart) ?? [];
     if (a.t === 'travel') {
       this.path.push(a.node);
       this.enemyPoses = {};
+      this.hpPrev = {};
     }
     this.selected = null;
     this.lastAction = performance.now();
@@ -94,20 +111,85 @@ export class GameUI {
       // keep the finished fight on screen for a moment so the last hit is visible
       this.frozen = prevCombat;
       this.render();
-      this.floats(before, prevCombat);
-      this.animate(events, before, prevCombat);
+      this.landCard(ghost, events, prevCombat, () => {
+        this.floats(before, prevCombat, events);
+        this.animate(events, before, prevCombat);
+      });
       clearTimeout(this.frozenTimer);
       this.frozenTimer = window.setTimeout(() => {
         this.frozen = null;
         this.render();
-      }, 1000);
+      }, 1300);
     } else {
       this.render();
-      this.floats(before, run.combat);
-      if (run.combat) this.animate(events, before, run.combat);
+      const c = run.combat;
+      this.landCard(ghost, events, c, () => {
+        this.floats(before, c, events);
+        if (c) this.animate(events, before, c);
+      });
     }
     this.onAction?.();
     return true;
+  }
+
+  /** the played card flies from the hand to its target; `then` runs on impact */
+  private landCard(ghost: { rect: DOMRect; html: string } | null, events: CombatEvent[], c: CombatState | null, then: () => void) {
+    const ev = events.find((e): e is Extract<CombatEvent, { k: 'card' }> => e.k === 'card');
+    if (!ghost || !ev || !c) return then();
+    const def = this.run.content.cards[ev.id];
+    const kind = cardFxKind(def);
+    const target = fxOnTarget(kind)
+      ? ev.all
+        ? this.root.querySelector('.enemies')
+        : this.root.querySelector(`[data-ei="${ev.target}"] .eart`)
+      : this.root.querySelector('.player .eart');
+    if (!target) return then();
+    const t = target.getBoundingClientRect();
+    const r = ghost.rect;
+    const dx = t.left + t.width / 2 - (r.left + r.width / 2);
+    const dy = t.top + t.height / 2 - (r.top + r.height / 2);
+    const g = document.createElement('div');
+    g.className = 'ghostcard';
+    g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+    g.innerHTML = ghost.html;
+    document.body.appendChild(g);
+    const lift = fxOnTarget(kind) ? -160 : -90;
+    const anim = g.animate(
+      [
+        { transform: 'translate(0, 0) rotate(0deg) scale(1)', opacity: 1, filter: 'brightness(1)' },
+        { transform: `translate(${dx * 0.45}px, ${dy * 0.45 + lift}px) rotate(${dx > 0 ? 10 : -10}deg) scale(0.92)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(${dx}px, ${dy}px) rotate(${dx > 0 ? 24 : -24}deg) scale(0.32)`, opacity: 0.85, filter: 'brightness(2.2)' },
+      ],
+      { duration: 300, easing: 'cubic-bezier(0.45, 0, 0.8, 0.4)' },
+    );
+    anim.onfinish = () => {
+      g.remove();
+      const flash = document.createElement('div');
+      flash.className = `impact ${fxOnTarget(kind) ? 'hot' : 'cool'}`;
+      flash.style.cssText = `left:${t.left + t.width / 2}px;top:${t.top + t.height / 2}px`;
+      document.body.appendChild(flash);
+      window.setTimeout(() => flash.remove(), 450);
+      then();
+    };
+  }
+
+  /** a short banner across the arena ("적의 턴", "3턴") */
+  private banner(text: string, cls = '') {
+    const arena = this.root.querySelector('.arena');
+    if (!arena) return;
+    const b = document.createElement('div');
+    b.className = `turnbanner ${cls}`;
+    b.textContent = text;
+    arena.appendChild(b);
+    window.setTimeout(() => b.remove(), 900);
+  }
+
+  private shake(strength: 's' | 'l') {
+    const el = this.root;
+    el.classList.remove('shake-s', 'shake-l');
+    void el.offsetWidth;
+    el.classList.add(`shake-${strength}`);
+    window.setTimeout(() => el.classList.remove(`shake-${strength}`), 360);
   }
 
   /** shows the attack / hit picture for a moment, then goes back to the standing one */
@@ -153,6 +235,8 @@ export class GameUI {
     }
     const playerHurt = c.player.hp < before.hp;
     let hurtShown = false;
+    this.banner('적의 턴', 'enemy');
+    if (!c.over) window.setTimeout(() => this.banner(`${c.turn}턴`, 'mine'), GameUI.ENEMY_START + enemyTurn.length * 420 + 150);
     enemyTurn.forEach((ev, j) => {
       window.setTimeout(() => {
         const e = c.enemies[ev.i];
@@ -166,7 +250,7 @@ export class GameUI {
           hurtShown = true;
           this.setPose('hit', this.poseMs('hit', 650));
         }
-      }, 120 + j * 420);
+      }, GameUI.ENEMY_START + j * 420);
     });
   }
 
@@ -231,8 +315,9 @@ export class GameUI {
     return { enemies: c.enemies.map((e) => ({ hp: e.hp, block: e.block })), hp: c.player.hp, block: c.player.block, turn: c.turn };
   }
 
-  private floats(before: ReturnType<GameUI['snapshot']>, c: CombatState | null) {
+  private floats(before: ReturnType<GameUI['snapshot']>, c: CombatState | null, events: CombatEvent[] = []) {
     if (!before) return;
+    const enemyTurn = events.some((e) => e.k === 'enemy');
     const spawn = (el: Element | null, text: string, cls: string) => {
       if (!el) return;
       const r = el.getBoundingClientRect();
@@ -249,21 +334,28 @@ export class GameUI {
       const el = this.root.querySelector(`[data-ei="${i}"]`);
       const now = enemiesNow ? enemiesNow[i] : { hp: 0, block: 0 };
       const lost = b.hp - now.hp;
-      if (lost > 0) spawn(el?.querySelector('.eart') ?? el, `-${lost}`, 'dmg');
+      if (lost > 0) {
+        spawn(el?.querySelector('.eart') ?? el, `-${lost}`, lost >= 12 ? 'dmg crit' : 'dmg');
+        if (!enemyTurn) {
+          this.shake(lost >= 12 ? 'l' : 's');
+          this.root.querySelector('.arena')?.classList.add('punch');
+          window.setTimeout(() => this.root.querySelector('.arena')?.classList.remove('punch'), 130);
+        }
+      }
     });
     if (c) {
       const pel = this.root.querySelector('.player .eart');
       const lost = before.hp - c.player.hp;
+      const firstHit = events.findIndex((e) => e.k === 'enemy');
+      const delay = enemyTurn ? GameUI.ENEMY_START + Math.max(0, firstHit - events.findIndex((e) => e.k === 'enemy')) * 420 : 0;
       if (lost > 0) {
-        spawn(pel, `-${lost}`, 'dmg');
-        this.root.querySelector('.player')?.classList.add('hit');
+        window.setTimeout(() => {
+          spawn(this.root.querySelector('.player .eart'), `-${lost}`, lost >= 12 ? 'dmg crit' : 'dmg');
+          this.shake(lost >= 10 ? 'l' : 's');
+        }, delay);
       }
       const gained = c.player.block - before.block;
       if (gained > 0 && c.turn === before.turn) spawn(pel, `+${gained}`, 'blk');
-      if (lost > 0 && c.turn !== before.turn) {
-        this.root.classList.add('shake');
-        setTimeout(() => this.root.classList.remove('shake'), 300);
-      }
     }
   }
 
@@ -382,6 +474,10 @@ export class GameUI {
     }
     this.root.innerHTML = `${top}<div class="stage phase-${this.frozen ? 'combat' : run.phase}">${body}</div>${this.modalView()}`;
     if (!this.frozen && run.phase === 'map') this.scrollMap();
+    // let the HP trail show the lost chunk for a moment, then drain
+    window.setTimeout(() => {
+      this.root.querySelectorAll<HTMLElement>('.hpbar .trail').forEach((t) => (t.style.width = `${t.dataset.to}%`));
+    }, 380);
   }
 
   private topBar() {
@@ -488,7 +584,7 @@ export class GameUI {
           ${dead ? '' : `<div class="intent" title="${move.name} (${INTENT_NAME[kind]})">${icons}<b>${intentNum}</b><span>${move.name}</span></div>`}
           <div class="eart pose-${this.enemyPoses[i] ?? 'idle'}">${this.enemyPicture(def, this.enemyPoses[i] ?? 'idle')}</div>
           <div class="ename">${def.name}${def.tier !== 'normal' ? `<em>${def.tier === 'boss' ? '보스' : '엘리트'}</em>` : ''}</div>
-          ${this.hpBar(e.hp, e.maxHp, e.block)}
+          ${this.hpBar(e.hp, e.maxHp, e.block, `e${i}`)}
           <div class="chips">${statusChips(e.st)}</div>
         </div>`;
       })
@@ -498,24 +594,25 @@ export class GameUI {
       .map((inst, i) => {
         const v = cardView(content, inst);
         const playable = v.cost >= 0 && v.cost <= c.energy;
-        return cardHtml(content, inst, { idx: i, playable, cls: this.selected === i ? 'selected' : '', keyHint: i < 10 ? String((i + 1) % 10) : '' });
+        const off = i - (c.hand.length - 1) / 2;
+        return cardHtml(content, inst, { idx: i, playable, cls: this.selected === i ? 'selected' : '', keyHint: i < 10 ? String((i + 1) % 10) : '', style: `--o:${off.toFixed(2)};--o2:${(off * off).toFixed(2)}` });
       })
       .join('');
     const fan = c.hand.length;
     const logLines = (c.log ?? []).slice(-6).map((l) => `<div>${esc(l)}</div>`).join('');
-    return `<div class="arena">
+    return `<div class="scene">${labScene(c.turn, this.run.floor, this.run.map.cols)}</div><div class="arena">
         <div class="clog">${logLines}</div>
         <div class="player ${this.selected !== null ? 'dim' : ''}">
           <div class="eart pose-${this.pose}">${this.playerPicture(this.pose)}</div>
           <div class="ename">${esc(run.content.params.playerName)}</div>
-          ${this.hpBar(p.hp, p.maxHp, p.block)}
+          ${this.hpBar(p.hp, p.maxHp, p.block, 'p')}
           <div class="chips">${statusChips(p.st)}</div>
         </div>
         <div class="enemies n${c.enemies.length}">${enemies}</div>
         ${this.frozen ? `<div class="banner ${c.over}">${c.over === 'won' ? '승리' : '쓰러짐'}</div>` : ''}
       </div>
       <div class="tray">
-        <div class="energy" title="에너지"><b>${c.energy}</b><span>/${maxEnergy(run) + (p.st.philo ?? 0)}</span></div>
+        ${energyOrb(c.energy, maxEnergy(run) + (p.st.philo ?? 0))}
         <div class="pile" title="뽑을 카드">뽑기<b>${c.draw.length}</b></div>
         <div class="hand" style="--n:${fan}">${hand}</div>
         <div class="pile" title="버린 카드">버림<b>${c.discard.length}</b></div>
@@ -524,9 +621,11 @@ export class GameUI {
       <div class="turninfo">${c.turn}턴 · ${this.selected !== null ? '대상을 고르세요' : '카드를 누르거나 숫자키로 냅니다'}</div>`;
   }
 
-  private hpBar(hp: number, max: number, block: number) {
+  private hpBar(hp: number, max: number, block: number, key = '') {
     const pct = Math.max(0, (hp / max) * 100);
-    return `<div class="hpbar ${block > 0 ? 'blocked' : ''}"><div class="fill" style="width:${pct}%"></div><span>${hp} / ${max}</span>${block > 0 ? `<div class="blk">${block}</div>` : ''}</div>`;
+    const prev = key && this.hpPrev[key] !== undefined ? this.hpPrev[key] : pct;
+    if (key) this.hpPrev[key] = pct;
+    return `<div class="hpbar ${block > 0 ? 'blocked' : ''}"><div class="trail" style="width:${Math.max(prev, pct)}%" data-to="${pct}"></div><div class="fill" style="width:${pct}%"></div><span>${hp} / ${max}</span>${block > 0 ? `<div class="blk">${block}</div>` : ''}</div>`;
   }
 
   private rewardView() {

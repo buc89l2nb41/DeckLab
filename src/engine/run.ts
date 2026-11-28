@@ -31,6 +31,7 @@ export function newRun(seed: number, content: Content, opts: { log?: boolean } =
     turns: 0,
     fights: [],
     killer: null,
+    path: [],
     lastEnc: '',
     offered: [],
     picked: [],
@@ -100,6 +101,7 @@ function enterNode(run: RunState, nodeId: number) {
   const node = run.map.nodes[nodeId];
   run.node = nodeId;
   run.floor = node.col;
+  run.path.push(nodeId);
   note(run, `${node.col + 1}층: ${node.type}`);
   switch (node.type) {
     case 'fight':

@@ -275,6 +275,8 @@ export interface RunState {
   turns: number; // total combat turns
   fights: { enemies: string[]; dmg: number[]; floor: number; type: NodeType }[];
   killer: string | null;
+  /** node ids visited, in order */
+  path: number[];
   lastEnc: string;
   offered: string[];
   picked: string[];
