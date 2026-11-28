@@ -1,4 +1,6 @@
 import { simulate } from './sim';
+import { simulatePopulation } from './evolve';
+import type { PopJob } from './evolve';
 import type { Patch } from '../engine/content';
 import type { BotId } from '../engine/bots';
 import type { CustomSet } from '../engine/types';
@@ -12,8 +14,15 @@ export interface SimJob {
   set?: CustomSet;
 }
 
-self.onmessage = (ev: MessageEvent<SimJob>) => {
-  const { job, patch, bot, start, count, set } = ev.data;
-  const agg = simulate(patch, bot, start, count, undefined, 100, set);
-  (self as unknown as Worker).postMessage({ job, start, agg });
+type Msg = (SimJob & { kind?: 'sim' }) | (PopJob & { kind: 'pop'; job: number; part: number });
+
+self.onmessage = (ev: MessageEvent<Msg>) => {
+  const m = ev.data;
+  if (m.kind === 'pop') {
+    const out = simulatePopulation(m);
+    (self as unknown as Worker).postMessage({ job: m.job, part: m.part, pop: out });
+    return;
+  }
+  const agg = simulate(m.patch, m.bot, m.start, m.count, undefined, 100, m.set);
+  (self as unknown as Worker).postMessage({ job: m.job, start: m.start, agg });
 };

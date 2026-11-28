@@ -1,12 +1,13 @@
 import { cardView, intentDamage, maxEnergy, needsTarget } from '../engine/combat';
 import { act, newRun, reachableNodes, restCanHeal, upgradable } from '../engine/run';
 import type { Action, CardInst, CombatEvent, CombatState, Content, EnemyDef, PlayerDef, PoseArt, RunState, StatusId } from '../engine/types';
-import { cardFxKind, effectSvg, energyOrb, labScene, enemyArt, fxOnTarget, generatedArt, icon, moveFxKind, NODE_COLOR, NODE_ICON, NODE_NAME, playerArt, poseArt, spriteHtml } from './art';
+import { cardFxKind, effectSvg, energyOrb, labScene, notebookScene, enemyArt, fxOnTarget, generatedArt, icon, moveFxKind, NODE_COLOR, NODE_ICON, NODE_NAME, playerArt, poseArt, spriteHtml } from './art';
 import type { FxKind } from './art';
+import { notebook, TYPE_ACCENT } from './theme';
 import type { Pose } from './art';
 import { cardText, cardTip, moveTip, RARITY_NAME, STATUS_NAME, statusDesc, tipAttr, TYPE_NAME } from './text';
 
-const TYPE_COLOR = { attack: '#ff8a6b', skill: '#6bc8ff', power: '#ffd36b', junk: '#8a8f94' } as const;
+const TYPE_COLOR = TYPE_ACCENT;
 
 function esc(s: string) {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -307,6 +308,8 @@ export class GameUI {
     const own = this.playerImages[p];
     if (own) return spriteHtml(own, p === 'idle');
     if (this.playerImages.idle) return spriteHtml(this.playerImages.idle, true);
+    const gen = generatedArt(`player_${p}`) ?? generatedArt('player_idle');
+    if (gen) return `<img class="gen-art" src="${gen}" alt="">`;
     return playerArt(this.run.content.params.playerHue, p);
   }
 
@@ -547,7 +550,8 @@ export class GameUI {
     const legend = (Object.keys(NODE_NAME) as (keyof typeof NODE_NAME)[])
       .map((k) => `<span class="lg"><span class="lgi" style="color:#cfe">${icon(NODE_ICON[k], NODE_COLOR[k])}</span>${NODE_NAME[k]}</span>`)
       .join('');
-    return `<div class="mapwrap">
+    const mbg = generatedArt('bg_map');
+    return `<div class="mapwrap" ${mbg ? `style="--mapbg:url('${mbg}')"` : ''}>
       <div class="mapside">
         <div class="maphead"><h2>실험실 지도</h2><p>${run.node < 0 ? '아래 입구에서 시작해 위쪽 보스까지 올라갑니다. 빛나는 칸을 골라 이동합니다.' : '이어진 관을 따라 위층의 다음 칸을 고릅니다.'}</p></div>
         <div class="legend">${legend}</div>
@@ -601,7 +605,8 @@ export class GameUI {
       .join('');
     const fan = c.hand.length;
     const logLines = (c.log ?? []).slice(-6).map((l) => `<div>${esc(l)}</div>`).join('');
-    return `<div class="scene">${labScene(c.turn, this.run.floor, this.run.map.cols)}</div><div class="arena">
+    const bg = generatedArt('bg_combat');
+    return `<div class="scene">${bg ? `<img class="gen-bg" src="${bg}" alt="">` : notebook ? notebookScene(this.run.floor, this.run.map.cols) : labScene(c.turn, this.run.floor, this.run.map.cols)}</div><div class="arena">
         <div class="clog">${logLines}</div>
         <div class="player ${this.selected !== null ? 'dim' : ''}">
           <div class="eart pose-${this.pose}">${this.playerPicture(this.pose)}</div>

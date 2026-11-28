@@ -1,5 +1,13 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import '@fontsource/gowun-batang/korean-400.css';
+import '@fontsource/gowun-batang/korean-700.css';
+import '@fontsource/gowun-batang/400.css';
+import '@fontsource/gowun-batang/700.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/600.css';
+import { notebook as nbTheme } from './ui/theme';
 import './style.css';
+import './notebook.css';
 import { greedyBot } from './engine/bots';
 import { buildContent } from './engine/content';
 import type { Action } from './engine/types';
@@ -8,6 +16,7 @@ import { ArtGen } from './ui/artgen';
 import { GameUI } from './ui/game';
 import { LabUI } from './ui/lab';
 import { HeatView } from './ui/heat';
+import { JarUI } from './ui/jar';
 import { installTooltips } from './ui/tooltip';
 import { EditorUI } from './ui/editor';
 import { decodeShare } from './ui/share';
@@ -21,15 +30,16 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 installTooltips();
 app.innerHTML = `
   <header class="appbar">
-    <div class="logo"><span class="mark">◆</span> DECK LAB <small>덱빌더 + 밸런스 시뮬레이터</small></div>
+    <div class="logo">${nbTheme ? '<span class="wordmark">Deck <i>Lab</i></span><small>연금술 덱빌더 · 밸런스 실험 기록</small>' : '<span class="mark">◆</span> DECK LAB <small>덱빌더 + 밸런스 시뮬레이터</small>'}</div>
     <div class="viewtabs">
+      <button data-view="jar">덱 생태계 수조</button>
       <button data-view="play">플레이</button>
       <button data-view="lab">플레이 + 밸런스 실험실</button>
       <button data-view="edit">편집·공유</button>
     </div>
     <div class="appctl">
       <label>시드 <input id="seed" type="number" min="1" max="99999999"></label>
-      <button class="ghost dice" id="randseed" title="시드를 무작위로 바꾸고 새 판을 시작합니다">🎲</button>
+      <button class="ghost dice" id="randseed" title="시드를 무작위로 바꾸고 새 판을 시작합니다">${nbTheme ? '무작위' : '🎲'}</button>
       <button class="ghost" id="newrun">새 판</button>
       <span class="patchnote" id="patchnote"></span>
       <button class="ghost" id="artbtn">그림 생성</button>
@@ -39,6 +49,7 @@ app.innerHTML = `
     <section id="game" class="pane game"></section>
     <section id="lab" class="pane lab"></section>
     <section id="editor" class="pane editor"></section>
+    <section id="jar" class="pane jar"></section>
   </main>`;
 
 const params = new URLSearchParams(location.search);
@@ -60,6 +71,11 @@ const art = new ArtGen(() => {
   if (app.dataset.view === 'edit') editor.render();
 }, () => (editor.isCustom() ? customSet : editor.set));
 editor.onGenerateArt = (it) => void art.request(it);
+editor.onArtChanged = () => game.render();
+const jar = new JarUI(document.querySelector('#jar')!, () => lab.ensurePool());
+jar.set = customSet;
+jar.reset();
+jar.render();
 const heat = new HeatView(document.querySelector('.split')!, document.querySelector('#game')!);
 window.addEventListener('resize', () => {
   if (heat.visible) heat.el.style.width = `${document.querySelector('#game')!.getBoundingClientRect().width}px`;
@@ -85,6 +101,7 @@ editor.onApply = (set) => {
   patch = [];
   content = buildContent(patch, customSet);
   lab.setContent(customSet);
+  jar.setContent(customSet);
   game.playerImages = customSet.player?.images ?? {};
   note();
 };
@@ -109,7 +126,7 @@ note();
 newRun();
 
 // views: the game alone, or the game next to the balance lab
-type View = 'play' | 'lab' | 'edit';
+type View = 'jar' | 'play' | 'lab' | 'edit';
 function setView(v: View) {
   app.dataset.view = v;
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
@@ -117,12 +134,13 @@ function setView(v: View) {
   url.searchParams.set('view', v);
   history.replaceState(null, '', url);
   if (v === 'edit') editor.render();
+  else if (v === 'jar') jar.render();
   else game.render();
   if (v === 'lab') requestAnimationFrame(() => lab.draw());
 }
 document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view as View)));
 const startView = params.get('view');
-setView(startView === 'lab' || startView === 'edit' ? startView : 'play');
+setView(startView === 'lab' || startView === 'edit' || startView === 'play' ? startView : 'jar');
 
 // opened from a share link: show what it holds and let the user pick what to import
 if (location.hash.startsWith('#share=')) {
@@ -173,6 +191,7 @@ Object.assign(window, {
     game,
     lab,
     heat,
+    jar,
     get phase() {
       return game.run.phase;
     },

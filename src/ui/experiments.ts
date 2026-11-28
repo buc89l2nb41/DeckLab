@@ -14,6 +14,7 @@ import type { Agg, Summary } from '../sim/sim';
 import { ciDiff, ciProp } from '../sim/stats';
 import { icon } from './art';
 import { C } from './charts';
+import { INK, notebook } from './theme';
 import { RARITY_NAME } from './text';
 
 export interface LabHost {
@@ -530,7 +531,7 @@ export class ExperimentsUI {
       g.fillText(String(Math.round(v)), x(v), h - 10);
     }
     // target band
-    g.fillStyle = 'rgba(242,184,75,0.10)';
+    g.fillStyle = notebook ? 'rgba(176,125,43,0.12)' : 'rgba(242,184,75,0.10)';
     g.fillRect(L, y(this.target + 1), w - L - R, y(this.target - 1) - y(this.target + 1));
     g.strokeStyle = C.amber;
     g.setLineDash([6, 5]);
@@ -545,7 +546,7 @@ export class ExperimentsUI {
     // curve through finished probes
     const done = this.probes.filter((p) => p.done).sort((a, b) => a.x - b.x);
     if (done.length > 1) {
-      g.strokeStyle = 'rgba(79,216,232,0.45)';
+      g.strokeStyle = notebook ? 'rgba(63,127,116,0.5)' : 'rgba(79,216,232,0.45)';
       g.lineWidth = 2;
       g.beginPath();
       done.forEach((p, i) => (i ? g.lineTo(x(p.x), y(p.y)) : g.moveTo(x(p.x), y(p.y))));
@@ -554,17 +555,17 @@ export class ExperimentsUI {
     this.probes.forEach((p, i) => {
       if (!p.runs) return;
       const best = p === this.best;
-      g.strokeStyle = best ? C.amber : p.done ? C.after : 'rgba(255,255,255,0.6)';
+      g.strokeStyle = best ? C.amber : p.done ? C.after : notebook ? INK.faded : 'rgba(255,255,255,0.6)';
       g.lineWidth = 2;
       g.beginPath();
       g.moveTo(x(p.x), y(p.y - p.ci));
       g.lineTo(x(p.x), y(p.y + p.ci));
       g.stroke();
-      g.fillStyle = best ? C.amber : p.done ? C.after : '#fff';
+      g.fillStyle = best ? C.amber : p.done ? C.after : notebook ? INK.ink : '#fff';
       g.beginPath();
       g.arc(x(p.x), y(p.y), best ? 7 : 5, 0, Math.PI * 2);
       g.fill();
-      g.fillStyle = '#04161a';
+      g.fillStyle = notebook ? INK.paper2 : '#04161a';
       g.textAlign = 'center';
       g.font = 'bold 10px Pretendard, sans-serif';
       g.fillText(String(i + 1), x(p.x), y(p.y) + 0.5);
@@ -588,9 +589,10 @@ export class ExperimentsUI {
     };
     const color = (sum: Summary) => {
       const v = val(sum);
-      if (this.mapMetric === 'deck') return `hsl(190 70% ${14 + Math.min(1, v / 60) * 46}%)`;
+      if (this.mapMetric === 'deck') return notebook ? `hsl(38 ${30 + Math.min(1, v / 60) * 45}% ${90 - Math.min(1, v / 60) * 40}%)` : `hsl(190 70% ${14 + Math.min(1, v / 60) * 46}%)`;
       const ref = this.mapMetric === 'win' ? (base ? val(base) : v) : 0;
       const d = Math.max(-1, Math.min(1, (v - ref) / (this.mapMetric === 'win' ? 8 : 12)));
+      if (notebook) return d >= 0 ? `hsl(8 ${35 + d * 35}% ${90 - d * 42}%)` : `hsl(168 ${25 - d * 20}% ${90 + d * 42}%)`;
       return d >= 0 ? `hsl(${8} ${30 + d * 60}% ${16 + d * 34}%)` : `hsl(${190} ${30 - d * 50}% ${16 - d * 26}%)`;
     };
     g.textAlign = 'center';
@@ -599,7 +601,7 @@ export class ExperimentsUI {
         const sum = this.mapCells[si * 5 + wi];
         const x0 = L + wi * cw;
         const y0 = T + (4 - si) * ch;
-        g.fillStyle = sum ? color(sum) : '#101c22';
+        g.fillStyle = sum ? color(sum) : notebook ? '#e6dabf' : '#101c22';
         g.fillRect(x0 + 2, y0 + 2, cw - 4, ch - 4);
         if (this.mapRunning === si * 5 + wi) {
           g.strokeStyle = C.after;
@@ -612,20 +614,20 @@ export class ExperimentsUI {
           const c = sum.cards.find((x) => x.id === this.mapCard);
           const healthy = c && Math.abs(c.delta) <= 4;
           if (healthy) {
-            g.strokeStyle = '#7ee08a';
+            g.strokeStyle = notebook ? INK.verdigris : '#7ee08a';
             g.lineWidth = 3;
             g.strokeRect(x0 + 3, y0 + 3, cw - 6, ch - 6);
           }
-          g.fillStyle = '#f2f7f8';
+          g.fillStyle = notebook ? INK.ink : '#f2f7f8';
           g.font = 'bold 16px Pretendard, sans-serif';
           const v = val(sum);
           g.fillText(this.mapMetric === 'delta' ? `${v >= 0 ? '+' : ''}${v.toFixed(1)}` : `${v.toFixed(1)}%`, x0 + cw / 2, y0 + ch / 2 - 7);
           g.font = '11px Pretendard, sans-serif';
-          g.fillStyle = 'rgba(230,240,242,0.7)';
+          g.fillStyle = notebook ? 'rgba(43,33,24,0.65)' : 'rgba(230,240,242,0.7)';
           g.fillText(this.mapMetric === 'win' ? `차이 ${c ? `${c.delta >= 0 ? '+' : ''}${c.delta.toFixed(1)}` : '-'}` : `승률 ${(sum.winRate * 100).toFixed(1)}%`, x0 + cw / 2, y0 + ch / 2 + 12);
         }
         if (si === 2 && wi === 2) {
-          g.strokeStyle = 'rgba(255,255,255,0.8)';
+          g.strokeStyle = notebook ? INK.ink : 'rgba(255,255,255,0.8)';
           g.lineWidth = 1;
           g.strokeRect(x0 + 1, y0 + 1, cw - 2, ch - 2);
         }

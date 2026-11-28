@@ -7,6 +7,7 @@ import type { MapData } from '../engine/types';
 import type { Agg } from '../sim/sim';
 import { NODE_TYPES } from '../sim/sim';
 import { icon, NODE_COLOR, NODE_ICON, NODE_NAME } from './art';
+import { notebook } from './theme';
 
 const W = 620;
 const STEP = 92;
@@ -44,6 +45,7 @@ export function deathRate(a: Agg | null, col: number, type: string) {
 /** cool teal (safe) → amber → red (deadly) */
 function heatColor(p: number) {
   const t = Math.min(1, p / 0.15);
+  if (notebook) return `hsl(${38 - 30 * t} ${35 + 40 * t}% ${86 - 38 * t}%)`; // paper → ochre → vermilion
   const h = 175 - 175 * t;
   return `hsl(${h} 85% ${52 + 6 * t}%)`;
 }
@@ -239,9 +241,9 @@ export class HeatView {
       // cubic bezier like the pipes
       const x = (1 - tt) ** 3 * a.x + 3 * (1 - tt) ** 2 * tt * a.x + 3 * (1 - tt) * tt ** 2 * b.x + tt ** 3 * b.x;
       const y = (1 - tt) ** 3 * a.y + 3 * (1 - tt) ** 2 * tt * my + 3 * (1 - tt) * tt ** 2 * my + tt ** 3 * b.y;
-      g.fillStyle = 'rgba(190, 250, 255, 0.95)';
+      g.fillStyle = notebook ? 'rgba(43, 33, 24, 0.85)' : 'rgba(190, 250, 255, 0.95)';
       g.shadowColor = '#4fd8e8';
-      g.shadowBlur = 8;
+      g.shadowBlur = notebook ? 0 : 8;
       g.beginPath();
       g.arc(x + d.wobble * 0.6, y, 3.6, 0, Math.PI * 2);
       g.fill();
@@ -253,7 +255,7 @@ export class HeatView {
     for (const b of this.bursts) {
       b.t += dt * 2.2;
       if (b.t >= 1) continue;
-      g.strokeStyle = b.kind === 'die' ? `rgba(255, 90, 80, ${1 - b.t})` : `rgba(255, 210, 100, ${1 - b.t})`;
+      g.strokeStyle = b.kind === 'die' ? (notebook ? `rgba(194, 65, 45, ${1 - b.t})` : `rgba(255, 90, 80, ${1 - b.t})`) : notebook ? `rgba(176, 125, 43, ${1 - b.t})` : `rgba(255, 210, 100, ${1 - b.t})`;
       g.lineWidth = b.kind === 'die' ? 3 : 4;
       g.beginPath();
       g.arc(b.x, b.y, 8 + b.t * (b.kind === 'die' ? 26 : 50), 0, Math.PI * 2);

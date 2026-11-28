@@ -1,0 +1,271 @@
+{
+  "seed": 1,
+  "gens": 40,
+  "runsEach": 40,
+  "pop": 32,
+  "totalRuns": 51200,
+  "seconds": 51.9,
+  "poke": null,
+  "first": {
+    "gen": 0,
+    "best": 0.425,
+    "avg": 0.25156249999999997,
+    "share": {
+      "tempo": 0.5,
+      "guard": 0.25,
+      "strike": 0.1875,
+      "poison": 0.0625
+    }
+  },
+  "last": {
+    "gen": 39,
+    "best": 0.6,
+    "avg": 0.4273437500000001,
+    "share": {
+      "strike": 0.625,
+      "guard": 0.34375,
+      "tempo": 0.03125
+    }
+  },
+  "combos": [
+    {
+      "a": "부식 안개",
+      "b": "연쇄 반응",
+      "lift": 12.9,
+      "ci": 3.2,
+      "winTogether": 31.2,
+      "runs": 817,
+      "foundGen": 0,
+      "hidden": true,
+      "families": [
+        "부식",
+        "부식"
+      ]
+    },
+    {
+      "a": "휘발 폭발",
+      "b": "플라스크 거치대",
+      "lift": 11,
+      "ci": 10,
+      "winTogether": 52.1,
+      "runs": 96,
+      "foundGen": 14,
+      "hidden": false,
+      "families": [
+        "연타",
+        "relic"
+      ]
+    },
+    {
+      "a": "휘발 폭발",
+      "b": "적정",
+      "lift": 10.8,
+      "ci": 9.7,
+      "winTogether": 19,
+      "runs": 63,
+      "foundGen": 29,
+      "hidden": true,
+      "families": [
+        "연타",
+        "부식"
+      ]
+    },
+    {
+      "a": "과부하",
+      "b": "노심 융해",
+      "lift": 8.4,
+      "ci": 2.9,
+      "winTogether": 39.1,
+      "runs": 1111,
+      "foundGen": 8,
+      "hidden": true,
+      "families": [
+        "순환",
+        "연타"
+      ]
+    },
+    {
+      "a": "적정",
+      "b": "거울 플라스크",
+      "lift": 8.3,
+      "ci": 7.5,
+      "winTogether": 43.5,
+      "runs": 168,
+      "foundGen": 24,
+      "hidden": false,
+      "families": [
+        "부식",
+        "방벽"
+      ]
+    },
+    {
+      "a": "균열 망치",
+      "b": "현자의 증기",
+      "lift": 5.1,
+      "ci": 5.1,
+      "winTogether": 28.1,
+      "runs": 302,
+      "foundGen": 7,
+      "hidden": true,
+      "families": [
+        "연타",
+        "출력"
+      ]
+    },
+    {
+      "a": "노심 융해",
+      "b": "플라스크 거치대",
+      "lift": 4.5,
+      "ci": 6.8,
+      "winTogether": 56.1,
+      "runs": 205,
+      "foundGen": 19,
+      "hidden": false,
+      "families": [
+        "연타",
+        "relic"
+      ]
+    },
+    {
+      "a": "거품 방패",
+      "b": "거울 플라스크",
+      "lift": 3.1,
+      "ci": 3.3,
+      "winTogether": 58.8,
+      "runs": 851,
+      "foundGen": 6,
+      "hidden": false,
+      "families": [
+        "방벽",
+        "방벽"
+      ]
+    },
+    {
+      "a": "이중 적하",
+      "b": "농축",
+      "lift": 2.9,
+      "ci": 1.4,
+      "winTogether": 44.6,
+      "runs": 4765,
+      "foundGen": 2,
+      "hidden": false,
+      "families": [
+        "연타",
+        "출력"
+      ]
+    },
+    {
+      "a": "증류",
+      "b": "생명의 영약",
+      "lift": 2.5,
+      "ci": 6.5,
+      "winTogether": 45.8,
+      "runs": 227,
+      "foundGen": 13,
+      "hidden": false,
+      "families": [
+        "순환",
+        "연타"
+      ]
+    },
+    {
+      "a": "끓어 넘침",
+      "b": "균열 망치",
+      "lift": 0.7,
+      "ci": 4.2,
+      "winTogether": 22.6,
+      "runs": 376,
+      "foundGen": 7,
+      "hidden": true,
+      "families": [
+        "부식",
+        "연타"
+      ]
+    },
+    {
+      "a": "이중 적하",
+      "b": "끓어 넘침",
+      "lift": 0.7,
+      "ci": 2.6,
+      "winTogether": 29.2,
+      "runs": 1153,
+      "foundGen": 2,
+      "hidden": true,
+      "families": [
+        "연타",
+        "부식"
+      ]
+    },
+    {
+      "a": "순환 증류",
+      "b": "집게",
+      "lift": 0.3,
+      "ci": 2.8,
+      "winTogether": 67.2,
+      "runs": 1044,
+      "foundGen": 2,
+      "hidden": false,
+      "families": [
+        "순환",
+        "relic"
+      ]
+    },
+    {
+      "a": "무거운 플라스크",
+      "b": "황동 저울",
+      "lift": 0.3,
+      "ci": 1.9,
+      "winTogether": 52.9,
+      "runs": 2724,
+      "foundGen": 1,
+      "hidden": false,
+      "families": [
+        "연타",
+        "relic"
+      ]
+    },
+    {
+      "a": "소금 벽",
+      "b": "거울 플라스크",
+      "lift": -0.7,
+      "ci": 1.8,
+      "winTogether": 56.3,
+      "runs": 2957,
+      "foundGen": 4,
+      "hidden": false,
+      "families": [
+        "방벽",
+        "방벽"
+      ]
+    },
+    {
+      "a": "거품 방패",
+      "b": "불씨 핵",
+      "lift": -0.7,
+      "ci": 4.1,
+      "winTogether": 43.9,
+      "runs": 576,
+      "foundGen": 10,
+      "hidden": false,
+      "families": [
+        "방벽",
+        "relic"
+      ]
+    },
+    {
+      "a": "거울 플라스크",
+      "b": "잉크병",
+      "lift": -0.8,
+      "ci": 1.7,
+      "winTogether": 64,
+      "runs": 3035,
+      "foundGen": 2,
+      "hidden": false,
+      "families": [
+        "방벽",
+        "relic"
+      ]
+    }
+  ],
+  "pokeEffect": null
+}

@@ -1,17 +1,12 @@
 // Small Canvas 2D charts. Each call redraws the whole chart.
 
-export const C = {
-  bg: '#111c22',
-  grid: '#21313a',
-  axis: '#5d7781',
-  text: '#c9d8dd',
-  muted: '#7f98a1',
-  before: '#7d8f98',
-  after: '#4fd8e8',
-  warn: '#ff6b5e',
-  good: '#7ee08a',
-  amber: '#f2b84b',
-};
+import { INK, notebook } from './theme';
+
+export const C = notebook
+  ? { bg: INK.paper2, grid: '#e0d3b8', axis: INK.faded, text: INK.ink, muted: '#7a6a55', before: '#b3a68f', after: INK.verdigris, warn: INK.vermilion, good: '#4f7a3a', amber: INK.ochre }
+  : { bg: '#111c22', grid: '#21313a', axis: '#5d7781', text: '#c9d8dd', muted: '#7f98a1', before: '#7d8f98', after: '#4fd8e8', warn: '#ff6b5e', good: '#7ee08a', amber: '#f2b84b' };
+
+const FONT = notebook ? '"IBM Plex Mono", "Pretendard Variable", monospace' : '"Pretendard", "Malgun Gothic", sans-serif';
 
 function setup(cv: HTMLCanvasElement) {
   const dpr = window.devicePixelRatio || 1;
@@ -24,7 +19,7 @@ function setup(cv: HTMLCanvasElement) {
   const g = cv.getContext('2d')!;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
-  g.font = '12px "Pretendard", "Malgun Gothic", sans-serif';
+  g.font = `12px ${FONT}`;
   g.textBaseline = 'middle';
   return { g, w, h };
 }
@@ -157,14 +152,14 @@ export function barChart(cv: HTMLCanvasElement, rows: BarRow[], opts: { fmt: (v:
     const yc = T + rh * i + rh / 2;
     const barH = Math.min(14, rh * 0.62);
     if (r.flagged) {
-      g.fillStyle = 'rgba(255,107,94,0.14)';
+      g.fillStyle = notebook ? 'rgba(194,65,45,0.10)' : 'rgba(255,107,94,0.14)';
       g.fillRect(0, T + rh * i + 1, w, rh - 2);
     }
     g.fillStyle = r.flagged ? C.warn : C.text;
     g.textAlign = 'right';
-    g.font = `${r.flagged ? 'bold ' : ''}12px "Pretendard", "Malgun Gothic", sans-serif`;
+    g.font = `${r.flagged ? 'bold ' : ''}12px ${notebook ? '"Pretendard Variable", sans-serif' : FONT}`;
     g.fillText(r.label, L - 8, yc);
-    g.font = '12px "Pretendard", "Malgun Gothic", sans-serif';
+    g.font = `12px ${FONT}`;
     const hasBefore = r.before !== undefined;
     const draw = (v: number, color: string, off: number, hh: number) => {
       const len = v * scale;

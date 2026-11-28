@@ -5,6 +5,9 @@ import type { CustomSet } from '../engine/types';
 import { emptyAgg, mergeAgg } from './sim';
 import type { Agg } from './sim';
 import type { SimJob } from './worker';
+import type { Genome } from '../engine/bots';
+import { emptyPairs, itemList, mergePairs } from './evolve';
+import type { GenomeResult, PairStats } from './evolve';
 
 export interface PoolResult {
   agg: Agg;
@@ -61,6 +64,36 @@ export class SimPool {
       }
       if (active === 0) resolve({ agg, wallMs: 0, workers: this.workers.length });
       void done;
+    });
+  }
+
+  /**
+   * One generation of the jar: the genomes are split across the workers;
+   * returns per-genome results in order and the merged pair statistics.
+   */
+  runPop(opts: { patch: Patch; set?: CustomSet; genomes: Genome[]; runsEach: number; seedBase: number }): Promise<{ results: GenomeResult[]; pairs: PairStats; wallMs: number }> {
+    const job = ++this.job;
+    const set = opts.set ? stripArt(opts.set) : {};
+    const n = this.workers.length;
+    const per = Math.ceil(opts.genomes.length / n);
+    const parts: { offset: number; genomes: Genome[] }[] = [];
+    for (let i = 0; i < opts.genomes.length; i += per) parts.push({ offset: i, genomes: opts.genomes.slice(i, i + per) });
+    const results: GenomeResult[] = new Array(opts.genomes.length);
+    const pairs = emptyPairs(itemList(buildContent(opts.patch, opts.set)).length);
+    const t0 = performance.now();
+    return new Promise((resolve) => {
+      let left = parts.length;
+      parts.forEach((p, k) => {
+        const w = this.workers[k % n];
+        w.onmessage = (ev: MessageEvent<{ job: number; part: number; pop: { results: GenomeResult[]; pairs: PairStats } }>) => {
+          if (ev.data.job !== job) return;
+          const part = parts[ev.data.part];
+          ev.data.pop.results.forEach((r, i) => (results[part.offset + i] = r));
+          mergePairs(pairs, ev.data.pop.pairs);
+          if (--left === 0) resolve({ results, pairs, wallMs: performance.now() - t0 });
+        };
+        w.postMessage({ kind: 'pop', job, part: k, patch: opts.patch, set, genomes: p.genomes, runsEach: opts.runsEach, seedBase: opts.seedBase, offset: p.offset });
+      });
     });
   }
 }

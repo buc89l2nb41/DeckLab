@@ -3,6 +3,7 @@ import { attackDamage, endTurn, playCard, startCombat } from '../../src/engine/c
 import { buildContent, defaultCards, defaultEncounters, defaultEnemies, defaultPlayer, validateCards, validateEnemies, validatePlayer } from '../../src/engine/content';
 import { act, newRun } from '../../src/engine/run';
 import { makeRng, pick, pickWeighted } from '../../src/engine/rng';
+import { itemList, jarRng, nextGeneration, randomGenome, rank, simulatePopulation } from '../../src/sim/evolve';
 import type { CombatState, RunState } from '../../src/engine/types';
 import { emptyAgg, mergeAgg, playRun, simulate } from '../../src/sim/sim';
 
@@ -318,6 +319,24 @@ export function runTests() {
     eq('등장 무게 0인 카드는 보상에 나오지 않음 (200판)', offered, 0);
     const withRelic = buildContent([], { player: { ...defaultPlayer(), extraRelics: ['cork', 'tongs'] } });
     eq('실험용 추가 유물은 시작할 때 생김', newRun(1, withRelic).relics, ['notebook', 'cork', 'tongs']);
+  }
+
+  // -------------------------------------------------------------------------
+  group = '덱 생태계 수조';
+  {
+    const items = itemList(content);
+    const pop = Array.from({ length: 4 }, (_, i) => randomGenome(jarRng(10 + i), items));
+    const job = { patch: [], set: {}, genomes: pop, runsEach: 6, seedBase: 777, offset: 0 };
+    const a = JSON.stringify(simulatePopulation(job));
+    const b = JSON.stringify(simulatePopulation(job));
+    eq('같은 봇 무리·시드면 같은 결과', a === b, true);
+    const whole = simulatePopulation(job);
+    const left = simulatePopulation({ ...job, genomes: pop.slice(0, 2) });
+    const right = simulatePopulation({ ...job, genomes: pop.slice(2), offset: 2 });
+    eq('봇 무리를 둘로 나눠 돌려도(워커 분할) 같은 결과', JSON.stringify([...left.results, ...right.results]) === JSON.stringify(whole.results), true);
+    const n1 = JSON.stringify(nextGeneration(jarRng(3), rank(pop, whole.results)));
+    const n2 = JSON.stringify(nextGeneration(jarRng(3), rank(pop, whole.results)));
+    eq('다음 세대 만들기도 시드가 같으면 같음', n1 === n2, true);
   }
   return results;
 }

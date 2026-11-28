@@ -8,6 +8,8 @@ export interface ShareParts {
   player?: PlayerDef;
   cards?: CardDef[];
   enemies?: { enemies: EnemyDef[]; encounters: EncounterDef[] };
+  /** pictures made or uploaded in the browser: item id → data URL (files only, too big for links) */
+  art?: Record<string, string>;
 }
 
 export interface Share {
@@ -29,6 +31,7 @@ export function readShare(data: unknown): Share {
     if (p.cards && !Array.isArray(p.cards)) throw new Error('cards가 배열이 아닙니다');
     if (p.enemies && (!Array.isArray(p.enemies.enemies) || !Array.isArray(p.enemies.encounters))) throw new Error('enemies 형식이 올바르지 않습니다');
     if (p.player && !Array.isArray(p.player.deck)) throw new Error('player 형식이 올바르지 않습니다');
+    if (p.art) for (const [k, v] of Object.entries(p.art)) if (!/^[a-z0-9_]{1,40}$/.test(k) || typeof v !== 'string' || !/^data:image\/(png|jpeg|webp|gif);base64,/.test(v)) throw new Error('그림 형식이 올바르지 않습니다');
     return { app: 'decklab', v: 1, name: String(d.name ?? ''), parts: p };
   }
   if (d && Array.isArray(d.cards) && Array.isArray(d.enemies) && Array.isArray(d.encounters)) {

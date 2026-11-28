@@ -3,21 +3,42 @@
 // If a generated picture exists (public/art/manifest.json), it is used instead.
 
 import type { CardDef, EnemyDef, MoveDef, NodeType, PoseArt } from '../engine/types';
+import { INK, notebook } from './theme';
+import { loadAllArt, saveArt } from './artstore';
 
 let manifest: Record<string, string> = {};
+/** pictures the user made or uploaded in this browser (IndexedDB); these win over the deployed ones */
+let local: Record<string, string> = {};
 export async function loadArtManifest() {
   try {
     const res = await fetch(`art/manifest.json?t=${Date.now()}`);
-    if (res.ok) manifest = await res.json();
+    if (res.ok && res.headers.get('content-type')?.includes('json')) manifest = await res.json();
   } catch {
     manifest = {};
   }
+  local = await loadAllArt();
 }
+/** a picture saved by the local dev server into public/art */
 export function setArt(id: string, file: string) {
   manifest[id] = `${file}?v=${Date.now()}`; // new picture under the same name: skip the cache
 }
-export function generatedArt(id: string): string | null {
+/** a picture kept in this browser (null removes it) */
+export function setLocalArt(id: string, url: string | null) {
+  if (url) local[id] = url;
+  else delete local[id];
+  void saveArt(id, url);
+}
+export function localArt() {
+  return { ...local };
+}
+export function hasLocalArt(id: string) {
+  return !!local[id];
+}
+export function deployedArt(id: string) {
   return manifest[id] ? `art/${manifest[id]}` : null;
+}
+export function generatedArt(id: string): string | null {
+  return local[id] ?? (manifest[id] ? `art/${manifest[id]}` : null);
 }
 
 const S = (inner: string, vb = 64) => `<svg viewBox="0 0 ${vb} ${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${inner}</svg>`;
@@ -90,7 +111,9 @@ export function icon(name: string, accent: string) {
 }
 
 export const NODE_ICON: Record<NodeType, string> = { fight: 'n_fight', elite: 'n_elite', rest: 'n_rest', shop: 'n_shop', treasure: 'n_treasure', boss: 'n_boss' };
-export const NODE_COLOR: Record<NodeType, string> = { fight: '#7fb7c9', elite: '#f0716a', rest: '#f2b84b', shop: '#e3d26f', treasure: '#c89cf0', boss: '#ff7a3d' };
+export const NODE_COLOR: Record<NodeType, string> = notebook
+  ? { fight: INK.ink2, elite: INK.vermilion, rest: INK.ochre, shop: INK.ochre, treasure: INK.verdigris, boss: INK.vermilion }
+  : { fight: '#7fb7c9', elite: '#f0716a', rest: '#f2b84b', shop: '#e3d26f', treasure: '#c89cf0', boss: '#ff7a3d' };
 export const NODE_NAME: Record<NodeType, string> = { fight: '전투', elite: '엘리트', rest: '휴식', shop: '상점', treasure: '보물', boss: '보스' };
 
 // ---------------------------------------------------------------------------
@@ -360,6 +383,32 @@ export function labScene(turn: number, floor: number, floors: number) {
       <rect x="0" y="380" width="1200" height="140" fill="hsl(${hue} 30% 6%)"/>
       <path d="M0 380 H1200" stroke="hsl(${hue} 40% 24%)" stroke-width="3"/>
     </svg><div class="bubbles">${bubbles}</div><div class="turnmark" data-turn="${turn}"></div>`;
+}
+
+/** notebook page behind the fight: graph paper, margin rule, faint ink sketches, a ring stain; deeper floors get more marginal notes */
+export function notebookScene(floor: number, floors: number) {
+  const depth = Math.max(0, floor) / Math.max(1, floors - 1);
+  const sketch = (x: number, y: number, s: number, rot: number) =>
+    `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})" fill="none" stroke="${INK.ink2}" stroke-width="1.6" stroke-linecap="round" opacity="0.32">
+      <path d="M-10 -60 h20 M-7 -60 v26 L-34 18 a8 8 0 0 0 7 12 h54 a8 8 0 0 0 7 -12 L7 -34 v-26"/>
+      <path d="M-26 6 h52" stroke-dasharray="3 4"/><path d="M-20 14 l6 -6 M-8 16 l6 -7 M4 15 l6 -6 M14 12 l4 -4"/>
+    </g>`;
+  const notes = ['반응 온도 기록', '시료 7 — 부식 진행', '균열 관찰됨', '주의: 휘발성', '증류 2회차', '대도가니 접근 금지'];
+  const shown = notes.slice(0, 2 + Math.round(depth * 4));
+  return `<svg viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="nbgrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0 H0 V24" fill="none" stroke="#c9b993" stroke-width="0.6" opacity="0.55"/></pattern>
+        <filter id="nbpaper"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.27  0 0 0 0 0.16  0 0 0 0.07 0"/></filter>
+      </defs>
+      <rect width="1200" height="520" fill="${INK.paper}"/>
+      <rect width="1200" height="520" fill="url(#nbgrid)"/>
+      <rect width="1200" height="520" filter="url(#nbpaper)"/>
+      <path d="M90 0 V520" stroke="${INK.vermilion}" stroke-width="1.4" opacity="0.45"/>
+      ${sketch(250, 170, 1.2, -8)}${sketch(980, 140, 1.5, 10)}${sketch(640, 110, 0.9, 3)}
+      <circle cx="1050" cy="400" r="58" fill="none" stroke="#8a5a2a" stroke-width="7" opacity="0.08"/>
+      <circle cx="1050" cy="400" r="52" fill="none" stroke="#8a5a2a" stroke-width="2" opacity="0.1"/>
+      ${shown.map((t, i) => `<text x="${110 + (i % 3) * 360}" y="${44 + Math.floor(i / 3) * 26}" font-family="Gowun Batang, serif" font-size="15" fill="${INK.ink2}" opacity="0.38" transform="rotate(${i % 2 ? -1.5 : 1} 0 0)">${t}</text>`).join('')}
+    </svg>`;
 }
 
 export type FxKind = 'slash' | 'block' | 'heal' | 'buff' | 'debuff' | 'curse';

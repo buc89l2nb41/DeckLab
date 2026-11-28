@@ -5,6 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { Plugin } from 'vite';
+import { HOUSE_STYLE, STYLE } from '../src/artprompt';
 
 const root = process.cwd();
 const envPath = path.join(root, '.env.local');
@@ -89,11 +90,6 @@ function send(res: ServerResponse, code: number, data: unknown) {
   res.end(JSON.stringify(data));
 }
 
-const STYLE: Record<string, string> = {
-  enemy: 'Full body creature, centered, facing the viewer, plain dark teal background (#0f1a1f), no ground scenery.',
-  card: 'Square card illustration, a single clear object or moment, plain dark background, centered.',
-  relic: 'A single small object icon, centered, plain dark background, soft rim light.',
-};
 
 export function artServer(): Plugin {
   let key = readKey();
@@ -125,6 +121,14 @@ export function artServer(): Plugin {
             const work = path.join(workRoot, `${id}-${Date.now()}`);
             mkdirSync(work, { recursive: true });
             const out = path.join(work, 'image.png');
+            // player poses after the first one: give the standing picture as a reference so it stays the same character
+            const man0Path = path.join(artDir, 'manifest.json');
+            const man0 = existsSync(man0Path) ? JSON.parse(readFileSync(man0Path, 'utf8')) : {};
+            let refLine = '';
+            if (kind === 'player' && id !== 'player_idle' && man0.player_idle && existsSync(path.join(artDir, String(man0.player_idle).split('?')[0]))) {
+              copyFileSync(path.join(artDir, String(man0.player_idle).split('?')[0]), path.join(work, 'reference.png'));
+              refLine = 'reference.png shows this same character standing. Draw the same person (face, cloak, goggles, colours, line style) in the new pose. Read it, do not edit it.';
+            }
             const prompt = [
               'Generate exactly one image file and nothing else.',
               `Save it to this exact path: ${out}`,
@@ -133,8 +137,9 @@ export function artServer(): Plugin {
               `Subject (Korean description): ${String(data.art ?? '')}`,
               `Name: ${String(data.name ?? '')}`,
               STYLE[kind] ?? STYLE.card,
-              'Clean painterly 2D style, strong silhouette, limited palette. No text, no letters, no border, no frame, no watermark.',
-            ].join('\n');
+              HOUSE_STYLE,
+              refLine,
+            ].filter(Boolean).join('\n');
             writeFileSync(path.join(work, 'prompt.txt'), prompt, 'utf8');
             try {
               await runAgent(agent, ['-p', 'Read prompt.txt and follow it exactly. Generate only the one image it names.', '--output-format', 'text', '--trust', '--force', '--sandbox', 'disabled', '--workspace', work], key, work, 240_000);

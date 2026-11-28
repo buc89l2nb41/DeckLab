@@ -3,7 +3,7 @@
 
 import { buildContent, defaultCards, defaultEncounters, defaultEnemies, defaultPlayer, LOCKED_CARDS, relicList, stripArt, validateCards, validateEnemies, validatePlayer } from '../engine/content';
 import type { CardDef, CustomSet, Effect, EncounterDef, EnemyDef, EnemyEffect, IntentKind, PlayerDef, PoseArt, StatusId } from '../engine/types';
-import { cardFxKind, effectSvg, ENEMY_BODIES, enemyArt, generatedArt, iconNames, moveFxKind, playerArt, poseArt, spriteHtml } from './art';
+import { cardFxKind, effectSvg, ENEMY_BODIES, enemyArt, generatedArt, iconNames, localArt, moveFxKind, playerArt, poseArt, setLocalArt, spriteHtml } from './art';
 import type { ArtItem } from './artgen';
 import { encodeShare, makeShare, readShare, shareLink } from './share';
 import type { Share, ShareParts } from './share';
@@ -143,6 +143,8 @@ export class EditorUI {
   selEnemy = 0;
   errors: string[] = [];
   saveFailed = false;
+  /** pictures in the browser changed (after an import) */
+  onArtChanged: (() => void) | null = null;
   /** asks the art window to generate a picture from an item's description */
   onGenerateArt: ((it: ArtItem) => void) | null = null;
   isArtBusy: (id: string) => boolean = () => false;
@@ -378,7 +380,7 @@ export class EditorUI {
         this.onApply?.({});
         return;
       case 'export':
-        this.dialog = { kind: 'export', name: this.set.player.name, parts: { player: true, cards: true, enemies: true }, images: true };
+        this.dialog = { kind: 'export', name: this.set.player.name, parts: { player: true, cards: true, enemies: true, art: Object.keys(localArt()).length > 0 }, images: true };
         return this.render();
       case 'dlg-close':
         this.dialog = null;
@@ -729,6 +731,10 @@ export class EditorUI {
     if (d.parts.player) parts.player = src.player;
     if (d.parts.cards) parts.cards = src.cards;
     if (d.parts.enemies) parts.enemies = { enemies: src.enemies, encounters: s.encounters };
+    if (d.parts.art) {
+      const art = localArt();
+      if (Object.keys(art).length) parts.art = art;
+    }
     return JSON.parse(JSON.stringify(parts));
   }
 
@@ -740,7 +746,7 @@ export class EditorUI {
     const blob = new Blob([JSON.stringify(makeShare(d.name, parts), null, 2)], { type: 'application/json' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    const tag = (['player', 'cards', 'enemies'] as const).filter((k) => parts[k]).join('-');
+    const tag = (['player', 'cards', 'enemies', 'art'] as const).filter((k) => parts[k]).join('-');
     link.download = `decklab-${tag}.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
@@ -760,7 +766,7 @@ export class EditorUI {
     this.dialog = {
       kind: 'import',
       share,
-      mode: { player: share.parts.player ? 'replace' : 'skip', cards: share.parts.cards ? 'merge' : 'skip', enemies: share.parts.enemies ? 'merge' : 'skip' },
+      mode: { player: share.parts.player ? 'replace' : 'skip', cards: share.parts.cards ? 'merge' : 'skip', enemies: share.parts.enemies ? 'merge' : 'skip', art: share.parts.art ? 'merge' : 'skip' },
     };
     this.render();
   }
@@ -805,6 +811,11 @@ export class EditorUI {
       s.enemies = mergeById(s.enemies, p.enemies.enemies);
       s.encounters = mergeById(s.encounters, p.enemies.encounters);
     }
+    if (p.art && d.mode.art !== 'skip') {
+      if (d.mode.art === 'replace') for (const id of Object.keys(localArt())) setLocalArt(id, null);
+      for (const [id, url] of Object.entries(p.art)) setLocalArt(id, url);
+      this.onArtChanged?.();
+    }
     this.dialog = null;
     this.selCard = 0;
     this.selEnemy = 0;
@@ -817,7 +828,8 @@ export class EditorUI {
     const s = this.set;
     if (d.kind === 'export') {
       const row = (k: keyof ShareParts, title: string, info: string) => `<label class="partrow"><input type="checkbox" data-dlg="${k}" ${d.parts[k] ? 'checked' : ''}><b>${title}</b><span>${info}</span></label>`;
-      const any = d.parts.player || d.parts.cards || d.parts.enemies;
+      const any = d.parts.player || d.parts.cards || d.parts.enemies || d.parts.art;
+      const artN = Object.keys(localArt()).length;
       const deckN = s.player.deck.reduce((n, x) => n + x.n, 0);
       const hasArt =
         (d.parts.player && !!s.player.images && Object.values(s.player.images).some(Boolean)) ||
@@ -830,9 +842,10 @@ export class EditorUI {
         ${row('player', '플레이어', `${esc(s.player.name)} · HP ${s.player.hp} · 에너지 ${s.player.energy} · 시작 덱 ${deckN}장`)}
         ${row('cards', '카드', `${s.cards.filter((c) => !LOCKED_CARDS.has(c.id)).length}장`)}
         ${row('enemies', '적·조우', `적 ${s.enemies.length}종 · 조우 ${s.encounters.length}개`)}
+        ${artN ? row('art', '그림', `이 브라우저에서 만들거나 올린 그림 ${artN}장 (파일로만 나눌 수 있음)`) : ''}
         ${hasArt ? `<label class="chk"><input type="checkbox" data-dlg="images" ${d.images ? 'checked' : ''}> 올린 그림·스프라이트·이펙트도 넣기 (링크가 길어집니다)</label>` : ''}
         ${d.parts.player && !d.parts.cards ? '<p class="warn">플레이어만 보내면 시작 덱의 카드가 받는 사람에게 없을 수 있습니다. 카드도 함께 보내는 것을 권합니다.</p>' : ''}
-        <div class="patchbtns"><button class="primary" data-a="exp-link" ${any ? '' : 'disabled'}>공유 링크 만들기</button><button class="ghost" data-a="exp-file" ${any ? '' : 'disabled'}>파일로 저장 (.json)</button></div>
+        <div class="patchbtns"><button class="primary" data-a="exp-link" ${any && !d.parts.art ? '' : 'disabled'} title="${d.parts.art ? '그림이 들어가면 링크가 너무 길어서 파일로만 저장합니다' : ''}">공유 링크 만들기</button><button class="ghost" data-a="exp-file" ${any ? '' : 'disabled'}>파일로 저장 (.json)</button></div>
         ${d.link ? `<div class="linkrow"><input id="ed-link" type="text" readonly value="${esc(d.link)}"><button class="ghost" data-a="exp-copy">복사</button></div><p class="muted">링크에 내용이 압축되어 들어 있습니다(${d.link.length.toLocaleString()}자). 서버 없이 이 주소를 열면 가져오기 창이 뜹니다.</p>` : ''}
       </div></div>`;
     }
@@ -843,6 +856,7 @@ export class EditorUI {
     if (p.player) rows.push(`<div class="partrow"><b>플레이어</b><span>${esc(p.player.name)} · HP ${p.player.hp} · 에너지 ${p.player.energy} · 시작 덱 ${p.player.deck.reduce((n, x) => n + x.n, 0)}장</span>${modeSel('player', false)}</div>`);
     if (p.cards) rows.push(`<div class="partrow"><b>카드</b><span>${p.cards.length}장</span>${modeSel('cards', true)}</div>`);
     if (p.enemies) rows.push(`<div class="partrow"><b>적·조우</b><span>적 ${p.enemies.enemies.length}종 · 조우 ${p.enemies.encounters.length}개</span>${modeSel('enemies', true)}</div>`);
+    if (p.art) rows.push(`<div class="partrow"><b>그림</b><span>${Object.keys(p.art).length}장 (이 브라우저에 저장)</span>${modeSel('art', true)}</div>`);
     return `<div class="eddialog"><div class="modalbox">
       <div class="modalhead"><h3>가져오기${d.share.name ? ` — ${esc(d.share.name)}` : ''}</h3><button class="ghost" data-a="dlg-close">취소</button></div>
       <p class="muted">부분마다 어떻게 가져올지 고릅니다. 가져온 뒤에도 편집할 수 있고, "처음 값으로"로 언제든 되돌릴 수 있습니다.</p>

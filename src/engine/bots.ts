@@ -3,6 +3,7 @@ import { makeRng, rand } from './rng';
 import type { Rng } from './rng';
 import { legalActions, reachableNodes, restCanHeal, upgradable } from './run';
 import type { Action, CardDef, CombatState, Content, Effect, RunState } from './types';
+import { cardFamily } from './families';
 
 export type BotId = 'greedy' | 'random';
 
@@ -168,8 +169,37 @@ function deckNeeds(run: RunState, id: string) {
 
 const PICK_THRESHOLD = 6.5;
 
-export function greedyBot(seed: number): Bot {
+/**
+ * Deckbuilding taste for the greedy bot (the jar evolves these).
+ * card / relic: extra value per id; risk: liking for elites; skip: pickiness;
+ * focus: bonus for cards of a family the deck already leans to.
+ */
+export interface Genome {
+  card: Record<string, number>;
+  relic: Record<string, number>;
+  risk: number;
+  skip: number;
+  focus: number;
+}
+
+function familyBonus(run: RunState, id: string, focus: number) {
+  if (!focus) return 0;
+  const content = run.content;
+  const fam = cardFamily(content.cards[id]);
+  let same = 0;
+  let total = 0;
+  for (const d of run.deck) {
+    const c = content.cards[d.id];
+    if (c.rarity === 'starter' || c.type === 'junk') continue;
+    total++;
+    if (cardFamily(c) === fam) same++;
+  }
+  return total ? (focus * same) / Math.max(3, total) * 3 : 0;
+}
+
+export function greedyBot(seed: number, g?: Genome): Bot {
   const r: Rng = makeRng(seed, 'bot-greedy');
+  const taste = (run: RunState, id: string) => (g ? (g.card[id] ?? 0) + familyBonus(run, id, g.focus) : 0);
   return {
     id: 'greedy',
     decide(run) {
@@ -185,7 +215,7 @@ export function greedyBot(seed: number): Bot {
             const n = run.map.nodes[id];
             let s = rand(r) * 0.5;
             if (n.type === 'fight') s += 3;
-            if (n.type === 'elite') s += ratio > 0.7 ? 6 : -6;
+            if (n.type === 'elite') s += (ratio > 0.7 ? 6 : -6) + (g?.risk ?? 0);
             if (n.type === 'rest') s += (1 - ratio) * 12;
             if (n.type === 'shop') s += run.gold >= 140 ? 5 : run.gold >= 80 ? 2 : -1;
             if (n.type === 'treasure') s += 8;
@@ -199,9 +229,9 @@ export function greedyBot(seed: number): Bot {
         case 'reward': {
           const cards = run.reward!.cards;
           let best = -1;
-          let bestV = PICK_THRESHOLD + Math.max(0, run.deck.length - 18) * 0.4;
+          let bestV = PICK_THRESHOLD + Math.max(0, run.deck.length - 18) * 0.4 + (g?.skip ?? 0);
           cards.forEach((id, i) => {
-            const v = cardValue(content, id) + deckNeeds(run, id);
+            const v = cardValue(content, id) + deckNeeds(run, id) + taste(run, id);
             if (v > bestV) {
               bestV = v;
               best = i;
@@ -227,7 +257,20 @@ export function greedyBot(seed: number): Bot {
         case 'shop': {
           const s = run.shop!;
           // relic first, then card removal of a basic attack, then a good card
-          const relic = s.items.findIndex((it) => it.kind === 'relic' && !it.sold && it.price <= run.gold);
+          let relic = s.items.findIndex((it) => it.kind === 'relic' && !it.sold && it.price <= run.gold);
+          if (g && relic >= 0) {
+            // with a genome: the most liked affordable relic, unless all are disliked
+            let bestR = -Infinity;
+            relic = -1;
+            s.items.forEach((it, i) => {
+              if (it.kind !== 'relic' || it.sold || it.price > run.gold) return;
+              const v = g.relic[it.id] ?? 0;
+              if (v > -2 && v > bestR) {
+                bestR = v;
+                relic = i;
+              }
+            });
+          }
           if (relic >= 0) return { t: 'buy', i: relic };
           if (!s.removeUsed && run.gold >= run.removeCost) {
             const idx = run.deck.findIndex((d) => !d.up && content.cards[d.id].rarity === 'starter' && content.cards[d.id].type === 'attack');
@@ -237,7 +280,7 @@ export function greedyBot(seed: number): Bot {
           let bestV = PICK_THRESHOLD + 1.5;
           s.items.forEach((it, i) => {
             if (it.kind !== 'card' || it.sold || it.price > run.gold) return;
-            const v = cardValue(content, it.id) + deckNeeds(run, it.id);
+            const v = cardValue(content, it.id) + deckNeeds(run, it.id) + taste(run, it.id);
             if (v > bestV) {
               bestV = v;
               best = i;
@@ -254,6 +297,6 @@ export function greedyBot(seed: number): Bot {
   };
 }
 
-export function makeBot(id: BotId, seed: number): Bot {
-  return id === 'greedy' ? greedyBot(seed) : randomBot(seed);
+export function makeBot(id: BotId, seed: number, genome?: Genome): Bot {
+  return id === 'greedy' ? greedyBot(seed, genome) : randomBot(seed);
 }
