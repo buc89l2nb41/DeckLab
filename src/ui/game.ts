@@ -4,7 +4,7 @@ import type { Action, CardInst, CombatEvent, CombatState, Content, EnemyDef, Pla
 import { cardFxKind, effectSvg, energyOrb, labScene, enemyArt, fxOnTarget, generatedArt, icon, moveFxKind, NODE_COLOR, NODE_ICON, NODE_NAME, playerArt, poseArt, spriteHtml } from './art';
 import type { FxKind } from './art';
 import type { Pose } from './art';
-import { cardText, INTENT_NAME, RARITY_NAME, STATUS_HELP, STATUS_NAME, TYPE_NAME } from './text';
+import { cardText, cardTip, moveTip, RARITY_NAME, STATUS_NAME, statusDesc, tipAttr, TYPE_NAME } from './text';
 
 const TYPE_COLOR = { attack: '#ff8a6b', skill: '#6bc8ff', power: '#ffd36b', junk: '#8a8f94' } as const;
 
@@ -16,9 +16,10 @@ export function cardHtml(content: Content, inst: CardInst, opts: { idx?: number;
   const v = cardView(content, inst);
   const d = v.def;
   const color = TYPE_COLOR[d.type];
+  const tips = cardTip(content, inst);
   const gen = generatedArt(d.id);
   const art = gen ? `<img src="${gen}" alt="">` : icon(d.icon, color);
-  return `<div class="card ${d.type} r-${d.rarity} ${opts.cls ?? ''} ${opts.playable === false ? 'unplayable' : ''}" ${opts.idx !== undefined ? `data-card="${opts.idx}"` : ''} title="${esc(d.art)}" style="--tc:${color};${opts.style ?? ''}">
+  return `<div class="card ${d.type} r-${d.rarity} ${opts.cls ?? ''} ${opts.playable === false ? 'unplayable' : ''}" ${opts.idx !== undefined ? `data-card="${opts.idx}"` : ''} ${tips.length ? `data-tip="${tipAttr([`${d.name}${inst.up ? '+' : ''} — ${TYPE_NAME[d.type]} · ${RARITY_NAME[d.rarity]}`, ...tips])}" data-tip-side="card"` : ''} style="--tc:${color};${opts.style ?? ''}">
     <div class="cost">${v.cost < 0 ? '–' : v.cost}</div>
     <div class="cname">${d.name}${inst.up ? '<span class="plus">+</span>' : ''}</div>
     <div class="cart">${art}</div>
@@ -32,7 +33,7 @@ export function cardHtml(content: Content, inst: CardInst, opts: { idx?: number;
 function statusChips(st: Partial<Record<StatusId, number>>) {
   return Object.entries(st)
     .filter(([, n]) => (n ?? 0) > 0)
-    .map(([k, n]) => `<span class="chip s-${k}" title="${STATUS_NAME[k as StatusId]}: ${STATUS_HELP[k as StatusId].replace('n', String(n))}">${STATUS_NAME[k as StatusId]} ${n}</span>`)
+    .map(([k, n]) => `<span class="chip s-${k}" data-tip="${tipAttr([`${STATUS_NAME[k as StatusId]} ${n}`, statusDesc(k as StatusId, n)])}">${STATUS_NAME[k as StatusId]} ${n}</span>`)
     .join('');
 }
 
@@ -487,7 +488,7 @@ export class GameUI {
       .map((id) => {
         const r = this.content.relics[id];
         const gen = generatedArt(id);
-        return `<span class="relic" title="${r.name}: ${r.text}">${gen ? `<img src="${gen}" alt="">` : icon(r.icon, '#f2b84b')}</span>`;
+        return `<span class="relic" data-tip="${tipAttr([r.name, r.text])}">${gen ? `<img src="${gen}" alt="">` : icon(r.icon, '#f2b84b')}</span>`;
       })
       .join('');
     const floor = run.floor < 0 ? '출발 전' : `${run.floor + 1} / ${run.map.cols}층`;
@@ -581,7 +582,7 @@ export class GameUI {
         const icons = kind === 'attackDefend' ? INTENT_SVG.attack + INTENT_SVG.defend : kind === 'attackDebuff' ? INTENT_SVG.attack + INTENT_SVG.debuff : INTENT_SVG[kind];
         const target = this.selected !== null && !dead;
         return `<div class="enemy ${dead ? 'dead' : ''} ${target ? 'targetable' : ''} tier-${def.tier}" data-ei="${i}" ${dead ? '' : `data-enemy="${i}"`}>
-          ${dead ? '' : `<div class="intent" title="${move.name} (${INTENT_NAME[kind]})">${icons}<b>${intentNum}</b><span>${move.name}</span></div>`}
+          ${dead ? '' : `<div class="intent" data-tip="${tipAttr(moveTip(content, e.def, e.intent, dmg.per))}">${icons}<b>${intentNum}</b><span>${move.name}</span></div>`}
           <div class="eart pose-${this.enemyPoses[i] ?? 'idle'}">${this.enemyPicture(def, this.enemyPoses[i] ?? 'idle')}</div>
           <div class="ename">${def.name}${def.tier !== 'normal' ? `<em>${def.tier === 'boss' ? '보스' : '엘리트'}</em>` : ''}</div>
           ${this.hpBar(e.hp, e.maxHp, e.block, `e${i}`)}

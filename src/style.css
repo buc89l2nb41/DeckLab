@@ -652,3 +652,15 @@ select { padding-right: 6px; }
 .edtabs button { border-radius: 10px 10px 0 0; }
 .modalbox { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
 .card { border-radius: 13px; }
+
+/* hover explanations */
+.tipbox { position: fixed; z-index: 90; max-width: 300px; padding: 10px 12px; border-radius: 11px; pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity 0.12s, transform 0.12s;
+  background: rgba(10, 20, 25, 0.96); border: 1px solid rgba(150, 210, 225, 0.25); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55); font-size: 13px; line-height: 1.5; color: #dbe7ea; }
+.tipbox.on { opacity: 1; transform: none; }
+.tipbox.wide { max-width: 330px; }
+.tipbox b { display: block; font-size: 14px; color: #fff; margin-bottom: 4px; }
+.tipbox p { margin: 4px 0 0; }
+.tipbox em { font-style: normal; font-weight: 700; color: var(--amber); }
+.kw { color: #ffe2a0; text-decoration: underline dotted rgba(255, 226, 160, 0.6); text-underline-offset: 3px; cursor: help; }
+.card .ctext i.kw { color: var(--amber); }
+.chip, .intent, .relic { cursor: help; }

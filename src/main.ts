@@ -8,6 +8,7 @@ import { ArtGen } from './ui/artgen';
 import { GameUI } from './ui/game';
 import { LabUI } from './ui/lab';
 import { HeatView } from './ui/heat';
+import { installTooltips } from './ui/tooltip';
 import { EditorUI } from './ui/editor';
 import { decodeShare } from './ui/share';
 import type { CustomSet } from './engine/types';
@@ -17,6 +18,7 @@ import { summarize } from './sim/sim';
 import type { BotId } from './engine/bots';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
+installTooltips();
 app.innerHTML = `
   <header class="appbar">
     <div class="logo"><span class="mark">◆</span> DECK LAB <small>덱빌더 + 밸런스 시뮬레이터</small></div>
